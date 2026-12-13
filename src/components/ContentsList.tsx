@@ -10,9 +10,6 @@ import {
   ChevronRight,
   Compass,
   Flame,
-  Target,
-  CheckCircle2,
-  Sparkles,
   Bell,
 } from 'lucide-react';
 import { UserProfile } from '../types';
@@ -62,7 +59,6 @@ interface ContentModule {
   accentBorder: string;
   topGlow: string;
   highlight: string;
-  progressText: string;
 }
 
 export const ContentsList: React.FC<ContentsListProps> = ({
@@ -76,21 +72,6 @@ export const ContentsList: React.FC<ContentsListProps> = ({
 
   const solvedDSACount = currentProfile.solvedDSAIds.length;
   const solvedAptCount = currentProfile.solvedAptitudeIds.length;
-  const practiceAccuracy = currentProfile.avgMockAccuracy || 0;
-  const tasks = currentProfile.dailyTasksCompleted || {
-    dsaToday: false,
-    aptitudeToday: false,
-    commToday: false,
-    streakShieldChecked: false,
-  };
-
-  const completedDailyMissions = [
-    tasks.dsaToday,
-    tasks.aptitudeToday,
-    tasks.commToday,
-  ].filter(Boolean).length;
-
-  const hasEarnedTodayStreak = completedDailyMissions >= 1;
 
   const MODULES: ContentModule[] = [
     {
@@ -105,7 +86,6 @@ export const ContentsList: React.FC<ContentsListProps> = ({
       accentBorder: 'hover:border-emerald-300',
       topGlow: 'from-emerald-400 to-teal-500',
       highlight: '3,024 Problems with C++, Java, Python & JS solutions',
-      progressText: `${solvedDSACount} Solved`,
     },
     {
       id: 'aptitude-arena',
@@ -119,7 +99,6 @@ export const ContentsList: React.FC<ContentsListProps> = ({
       accentBorder: 'hover:border-purple-300',
       topGlow: 'from-purple-400 to-indigo-500',
       highlight: 'Quantitative, Logical, Verbal & CS drills with step-by-step formulas',
-      progressText: `${solvedAptCount} Done`,
     },
     {
       id: 'voice-coach',
@@ -133,7 +112,6 @@ export const ContentsList: React.FC<ContentsListProps> = ({
       accentBorder: 'hover:border-red-300',
       topGlow: 'from-red-500 to-zinc-900',
       highlight: 'Instant spoken feedback, fluency analytics & multi-accent coaching',
-      progressText: tasks.commToday ? 'Completed Today ✓' : 'Ready to Practice',
     },
     {
       id: 'arcade-game',
@@ -147,7 +125,6 @@ export const ContentsList: React.FC<ContentsListProps> = ({
       accentBorder: 'hover:border-blue-300',
       topGlow: 'from-blue-500 to-indigo-600',
       highlight: 'Sequential path puzzle — connect 1 to N and fill every tile',
-      progressText: 'Play Byte Runner',
     },
     {
       id: 'curriculum-roadmap',
@@ -161,7 +138,6 @@ export const ContentsList: React.FC<ContentsListProps> = ({
       accentBorder: 'hover:border-amber-300',
       topGlow: 'from-amber-400 to-orange-500',
       highlight: 'Structured daily roadmap: 3 DSA, 10 Aptitude & 1 Voice session per day',
-      progressText: '270-Day Roadmap',
     },
     {
       id: 'interview-prep-tips',
@@ -175,7 +151,6 @@ export const ContentsList: React.FC<ContentsListProps> = ({
       accentBorder: 'hover:border-blue-300',
       topGlow: 'from-blue-500 to-indigo-600',
       highlight: 'Online assessments, live technical rounds, system design & STAR HR',
-      progressText: '5 Stages Guide',
     },
     {
       id: 'resume-builder',
@@ -189,7 +164,6 @@ export const ContentsList: React.FC<ContentsListProps> = ({
       accentBorder: 'hover:border-teal-300',
       topGlow: 'from-teal-400 to-cyan-500',
       highlight: 'Universal single-page standard format with instant PDF export',
-      progressText: 'Single Page Format',
     },
     {
       id: 'profile-settings',
@@ -203,7 +177,6 @@ export const ContentsList: React.FC<ContentsListProps> = ({
       accentBorder: 'hover:border-slate-400',
       topGlow: 'from-slate-500 to-zinc-800',
       highlight: 'Verified 24h daily streak tracker, college details & cloud sync',
-      progressText: `${currentProfile.streakDays}d Streak`,
     },
   ];
 
@@ -215,37 +188,36 @@ export const ContentsList: React.FC<ContentsListProps> = ({
     <div className="space-y-4 max-w-5xl mx-auto">
       {/* 1. Precise Hero & Metric Bar - Classy, Clean & Light with Bright Blue Accent */}
       <div className="relative bg-white/95 border border-sky-200/80 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4 overflow-hidden">
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-800">
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-              <span>Placement Training Dashboard</span>
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3.5">
+          <div className="min-w-0">
+            <div className="inline-flex items-center px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-800">
+              <span>Dashboard</span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight mt-1.5">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight mt-1.5 break-words">
               Welcome back, {currentProfile.name}
             </h1>
             {currentProfile.graduationYear && (
-              <p className="text-xs font-medium text-slate-600 mt-0.5">
+              <p className="text-xs font-medium text-slate-600 mt-0.5 break-words">
                 {currentProfile.university} · Class of {currentProfile.graduationYear}
               </p>
             )}
           </div>
 
-          {/* 4 Precise Metrics in Unified Glossy Blue Palette with Black Text */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {/* 3 Precise Metrics in Unified Glossy Blue Palette with Black Text */}
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5 w-full md:w-auto shrink-0">
             {/* Streak with Phone Alert trigger */}
             <button
               type="button"
               onClick={onOpenStreakModal || (() => onSelectTab('profile'))}
               title="Click to view 24h Streak & configure Phone Retention Notifications"
-              className="relative overflow-hidden bg-gradient-to-b from-[#F0F7FF] via-[#DBEAFE] to-[#BFDBFE] border border-[#93C5FD] hover:border-[#60A5FA] px-3 py-2 rounded-xl text-left transition cursor-pointer shadow-[0_2px_8px_rgba(37,99,235,0.1),inset_0_1px_1px_rgba(255,255,255,0.9)] hover:shadow-[0_4px_14px_rgba(37,99,235,0.18),inset_0_1px_2px_rgba(255,255,255,0.95)] before:absolute before:inset-x-0 before:top-0 before:h-[45%] before:bg-gradient-to-b before:from-white/70 before:to-transparent before:pointer-events-none group"
+              className="relative overflow-hidden bg-gradient-to-b from-[#F0F7FF] via-[#DBEAFE] to-[#BFDBFE] border border-[#93C5FD] hover:border-[#60A5FA] px-2.5 sm:px-3.5 py-2 rounded-xl text-left flex flex-col justify-between transition cursor-pointer shadow-[0_2px_8px_rgba(37,99,235,0.1),inset_0_1px_1px_rgba(255,255,255,0.9)] hover:shadow-[0_4px_14px_rgba(37,99,235,0.18),inset_0_1px_2px_rgba(255,255,255,0.95)] before:absolute before:inset-x-0 before:top-0 before:h-[45%] before:bg-gradient-to-b before:from-white/70 before:to-transparent before:pointer-events-none group"
             >
-              <div className="flex items-center justify-between text-[10px] text-black uppercase font-bold tracking-wider relative z-10">
+              <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] text-black uppercase font-bold tracking-wider relative z-10">
                 <div className="flex items-center gap-1">
                   <Flame className="w-3 h-3 text-pink-600 fill-pink-400 shrink-0" />
                   <span>Streak</span>
                 </div>
-                <Bell className="w-2.5 h-2.5 text-blue-700 opacity-70 group-hover:opacity-100" />
+                <Bell className="w-2.5 h-2.5 text-blue-700 opacity-70 group-hover:opacity-100 shrink-0" />
               </div>
               <span className="text-sm sm:text-base font-extrabold text-black font-mono tabular-nums block mt-0.5 relative z-10">
                 {currentProfile.streakDays}d
@@ -256,11 +228,11 @@ export const ContentsList: React.FC<ContentsListProps> = ({
             <button
               type="button"
               onClick={() => onSelectTab('dsa')}
-              className="relative overflow-hidden bg-gradient-to-b from-[#F0F7FF] via-[#DBEAFE] to-[#BFDBFE] border border-[#93C5FD] hover:border-[#60A5FA] px-3 py-2 rounded-xl text-left transition cursor-pointer shadow-[0_2px_8px_rgba(37,99,235,0.1),inset_0_1px_1px_rgba(255,255,255,0.9)] hover:shadow-[0_4px_14px_rgba(37,99,235,0.18),inset_0_1px_2px_rgba(255,255,255,0.95)] before:absolute before:inset-x-0 before:top-0 before:h-[45%] before:bg-gradient-to-b before:from-white/70 before:to-transparent before:pointer-events-none group"
+              className="relative overflow-hidden bg-gradient-to-b from-[#F0F7FF] via-[#DBEAFE] to-[#BFDBFE] border border-[#93C5FD] hover:border-[#60A5FA] px-2.5 sm:px-3.5 py-2 rounded-xl text-left flex flex-col justify-between transition cursor-pointer shadow-[0_2px_8px_rgba(37,99,235,0.1),inset_0_1px_1px_rgba(255,255,255,0.9)] hover:shadow-[0_4px_14px_rgba(37,99,235,0.18),inset_0_1px_2px_rgba(255,255,255,0.95)] before:absolute before:inset-x-0 before:top-0 before:h-[45%] before:bg-gradient-to-b before:from-white/70 before:to-transparent before:pointer-events-none group"
             >
-              <div className="flex items-center gap-1 text-[10px] text-black uppercase font-bold tracking-wider relative z-10">
+              <div className="flex items-center gap-1 text-[9px] sm:text-[10px] text-black uppercase font-bold tracking-wider relative z-10">
                 <Code2 className="w-3 h-3 text-blue-600 shrink-0" />
-                <span className="truncate">DSA Solved</span>
+                <span className="leading-tight">DSA Solved</span>
               </div>
               <span className="text-sm sm:text-base font-extrabold text-black font-mono tabular-nums block mt-0.5 group-hover:text-black transition relative z-10">
                 {solvedDSACount}
@@ -271,93 +243,16 @@ export const ContentsList: React.FC<ContentsListProps> = ({
             <button
               type="button"
               onClick={() => onSelectTab('aptitude')}
-              className="relative overflow-hidden bg-gradient-to-b from-[#F0F7FF] via-[#DBEAFE] to-[#BFDBFE] border border-[#93C5FD] hover:border-[#60A5FA] px-3 py-2 rounded-xl text-left transition cursor-pointer shadow-[0_2px_8px_rgba(37,99,235,0.1),inset_0_1px_1px_rgba(255,255,255,0.9)] hover:shadow-[0_4px_14px_rgba(37,99,235,0.18),inset_0_1px_2px_rgba(255,255,255,0.95)] before:absolute before:inset-x-0 before:top-0 before:h-[45%] before:bg-gradient-to-b before:from-white/70 before:to-transparent before:pointer-events-none group"
+              className="relative overflow-hidden bg-gradient-to-b from-[#F0F7FF] via-[#DBEAFE] to-[#BFDBFE] border border-[#93C5FD] hover:border-[#60A5FA] px-2.5 sm:px-3.5 py-2 rounded-xl text-left flex flex-col justify-between transition cursor-pointer shadow-[0_2px_8px_rgba(37,99,235,0.1),inset_0_1px_1px_rgba(255,255,255,0.9)] hover:shadow-[0_4px_14px_rgba(37,99,235,0.18),inset_0_1px_2px_rgba(255,255,255,0.95)] before:absolute before:inset-x-0 before:top-0 before:h-[45%] before:bg-gradient-to-b before:from-white/70 before:to-transparent before:pointer-events-none group"
             >
-              <div className="flex items-center gap-1 text-[10px] text-black uppercase font-bold tracking-wider relative z-10">
+              <div className="flex items-center gap-1 text-[9px] sm:text-[10px] text-black uppercase font-bold tracking-wider relative z-10">
                 <Brain className="w-3 h-3 text-blue-600 shrink-0" />
-                <span className="truncate">Aptitude Done</span>
+                <span className="leading-tight">Aptitude Done</span>
               </div>
               <span className="text-sm sm:text-base font-extrabold text-black font-mono tabular-nums block mt-0.5 group-hover:text-black transition relative z-10">
                 {solvedAptCount}
               </span>
             </button>
-
-            {/* Accuracy */}
-            <button
-              type="button"
-              onClick={() => onSelectTab('aptitude')}
-              className="relative overflow-hidden bg-gradient-to-b from-[#F0F7FF] via-[#DBEAFE] to-[#BFDBFE] border border-[#93C5FD] hover:border-[#60A5FA] px-3 py-2 rounded-xl text-left transition cursor-pointer shadow-[0_2px_8px_rgba(37,99,235,0.1),inset_0_1px_1px_rgba(255,255,255,0.9)] hover:shadow-[0_4px_14px_rgba(37,99,235,0.18),inset_0_1px_2px_rgba(255,255,255,0.95)] before:absolute before:inset-x-0 before:top-0 before:h-[45%] before:bg-gradient-to-b before:from-white/70 before:to-transparent before:pointer-events-none group"
-            >
-              <div className="flex items-center gap-1 text-[10px] text-black uppercase font-bold tracking-wider relative z-10">
-                <Target className="w-3 h-3 text-blue-600 shrink-0" />
-                <span className="truncate">Accuracy</span>
-              </div>
-              <span className="text-sm sm:text-base font-extrabold text-black font-mono tabular-nums block mt-0.5 group-hover:text-black transition relative z-10">
-                {practiceAccuracy}%
-              </span>
-            </button>
-          </div>
-        </div>
-
-        {/* 2. Daily Goal Tracker Strip — Accuracy-Based Streak */}
-        <div className="relative z-10 bg-slate-50/80 border border-slate-200/80 rounded-xl p-3 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-1.5 font-bold text-slate-900">
-              <Flame className="w-3.5 h-3.5 text-[#EA580C] fill-[#F97316] shrink-0" />
-              <span>Daily Accuracy Tasks ({completedDailyMissions}/3 Completed)</span>
-            </div>
-            <span
-              className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                hasEarnedTodayStreak
-                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                  : 'bg-amber-50 text-amber-900 border border-amber-200'
-              }`}
-            >
-              {hasEarnedTodayStreak
-                ? 'Accuracy streak counted for today ✓'
-                : 'Achieve 60%+ accuracy in Aptitude/Voice or solve 1 DSA problem'}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-0.5">
-            {[
-              {
-                label: '1. DSA Problem',
-                done: tasks.dsaToday,
-                tab: 'dsa',
-              },
-              {
-                label: '2. Aptitude (60%+ Acc)',
-                done: tasks.aptitudeToday,
-                tab: 'aptitude',
-              },
-              {
-                label: '3. Voice Coach (60%+ Acc)',
-                done: tasks.commToday,
-                tab: 'voice',
-              },
-            ].map((taskItem, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => onSelectTab(taskItem.tab)}
-                className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border text-left transition cursor-pointer shadow-2xs ${
-                  taskItem.done
-                    ? 'bg-emerald-50/90 border-emerald-300 text-emerald-950 font-semibold'
-                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50'
-                }`}
-              >
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <CheckCircle2
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      taskItem.done ? 'text-emerald-600' : 'text-slate-300'
-                    }`}
-                  />
-                  <span className="truncate">{taskItem.label}</span>
-                </div>
-                <ChevronRight className="w-3 h-3 text-slate-400 shrink-0" />
-              </button>
-            ))}
           </div>
         </div>
 
@@ -402,19 +297,19 @@ export const ContentsList: React.FC<ContentsListProps> = ({
                 className={`absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r ${module.topGlow} opacity-0 group-hover:opacity-100 transition-opacity duration-200`}
               />
 
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-start gap-3">
+                <div className="flex items-start gap-3 min-w-0 flex-1">
                   <div
                     className={`w-10 h-10 rounded-xl ${module.badgeBg} flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105`}
                   >
                     <Icon className="w-5 h-5 shrink-0" />
                   </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-mono font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                      <span className="text-[11px] font-mono font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 shrink-0">
                         {module.stepNumber}
                       </span>
-                      <h3 className="text-sm font-bold text-slate-900 group-hover:text-black transition truncate">
+                      <h3 className="text-sm font-bold text-slate-900 group-hover:text-black transition leading-snug break-words">
                         {module.title}
                       </h3>
                     </div>
@@ -425,18 +320,13 @@ export const ContentsList: React.FC<ContentsListProps> = ({
                     )}
                   </div>
                 </div>
-
-                <span className="text-[11px] font-mono font-semibold text-slate-700 bg-slate-100 group-hover:bg-slate-200/80 px-2 py-0.5 rounded-md border border-slate-200 transition shrink-0">
-                  {module.progressText}
-                </span>
               </div>
 
               <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
                 {module.highlight}
               </p>
 
-              <div className="flex items-center justify-between pt-2.5 border-t border-slate-100 text-xs">
-                <span className="text-slate-400 text-[11px] font-medium">Click to launch</span>
+              <div className="flex items-center justify-end pt-2.5 border-t border-slate-100 text-xs">
                 <div className="inline-flex items-center gap-1 font-semibold text-slate-800 group-hover:text-black transition">
                   <span>Open</span>
                   <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition" />

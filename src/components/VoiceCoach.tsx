@@ -77,8 +77,8 @@ export const GLOBAL_ACCENTS: AccentConfig[] = [
 
 const DEFAULT_MODE_TITLE = '';
 const PAUSE_AUTO_SEND_MS = 2500; // Reliable 2.5s natural silence auto-send
-const VOICE_RMS_MIN_FLOOR = 0.008; // Cross-device sensitive RMS gate (quiet phone/laptop mics)
-const VOICE_FREQ_MIN_FLOOR = 12; // Cross-device vocal-band energy gate
+const VOICE_RMS_MIN_FLOOR = 0.004; // Cross-device sensitive RMS gate (quiet phone/laptop mics)
+const VOICE_FREQ_MIN_FLOOR = 5; // Cross-device vocal-band energy gate
 
 interface CritiqueResult {
   rating: number;
@@ -113,19 +113,11 @@ interface UserLanguageAnalytics {
 const SESSION_VOICE_STORE: {
   dialogueLog: { speaker: 'COACH' | 'YOU'; text: string }[];
   critique: CritiqueResult | null;
-  speakingTime: number;
-  wpm: number;
-  fillerWordsCount: number;
-  detectedFillers: string[];
   currentCoachPrompt: string;
   analytics: UserLanguageAnalytics;
 } = {
   dialogueLog: [],
   critique: null,
-  speakingTime: 0,
-  wpm: 0,
-  fillerWordsCount: 0,
-  detectedFillers: [],
   currentCoachPrompt: '',
   analytics: {
     totalWordsSpoken: 0,
@@ -216,16 +208,6 @@ export const VoiceCoach: React.FC<{
   const [silenceElapsedMs, setSilenceElapsedMs] = useState(0);
 
   // Live Speech Analytics (Initialized from persistent session store until page refresh)
-  const [speakingTime, setSpeakingTime] = useState<number>(
-    SESSION_VOICE_STORE.speakingTime
-  );
-  const [wpm, setWpm] = useState<number>(SESSION_VOICE_STORE.wpm);
-  const [fillerWordsCount, setFillerWordsCount] = useState<number>(
-    SESSION_VOICE_STORE.fillerWordsCount
-  );
-  const [detectedFillers, setDetectedFillers] = useState<string[]>(
-    SESSION_VOICE_STORE.detectedFillers
-  );
   const [languageAnalytics, setLanguageAnalytics] =
     useState<UserLanguageAnalytics>(SESSION_VOICE_STORE.analytics);
 
@@ -280,7 +262,6 @@ export const VoiceCoach: React.FC<{
   const voiceSpeedRef = useRef<number>(voiceSpeed);
   const autoResumeRef = useRef<boolean>(autoResumeAfterReply);
 
-  const timerRef = useRef<any>(null);
   const waveCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -302,18 +283,8 @@ export const VoiceCoach: React.FC<{
   }, [critique]);
 
   useEffect(() => {
-    SESSION_VOICE_STORE.speakingTime = speakingTime;
-    SESSION_VOICE_STORE.wpm = wpm;
-    SESSION_VOICE_STORE.fillerWordsCount = fillerWordsCount;
-    SESSION_VOICE_STORE.detectedFillers = detectedFillers;
     SESSION_VOICE_STORE.analytics = languageAnalytics;
-  }, [
-    speakingTime,
-    wpm,
-    fillerWordsCount,
-    detectedFillers,
-    languageAnalytics,
-  ]);
+  }, [languageAnalytics]);
 
   useEffect(() => {
     selectedAccentRef.current = selectedAccent;
@@ -593,7 +564,7 @@ export const VoiceCoach: React.FC<{
     const clean = spokenSegment.trim();
     if (!clean) return;
 
-    const fillerRegex =
+    const hesitationRegex =
       /\b(um|uh|err|like|you know|basically|actually|sort of|kind of|literally|i mean)\b/gi;
     const allDialogueUserText = [
       ...dialogueLogRef.current
@@ -603,12 +574,7 @@ export const VoiceCoach: React.FC<{
     ].join(' ');
 
     const combinedCorpus = (allDialogueUserText || clean).trim();
-    const matches = combinedCorpus.match(fillerRegex) || [];
-    const uniqueFillers = Array.from(
-      new Set(matches.map((m) => m.toLowerCase()))
-    );
-    setFillerWordsCount(matches.length);
-    setDetectedFillers(uniqueFillers);
+    const hesitationMatches = combinedCorpus.match(hesitationRegex) || [];
 
     const wordsList = combinedCorpus
       .toLowerCase()
@@ -625,16 +591,6 @@ export const VoiceCoach: React.FC<{
     const totalSentences = Math.max(1, sentencesList.length);
     const avgWordsPerSentence = Math.round(totalWords / totalSentences);
 
-    let computedWpm = wpm;
-    if (speakingTime > 0 && totalWords > 0) {
-      const minutes = Math.max(0.1, speakingTime / 60);
-      computedWpm = Math.min(205, Math.max(85, Math.round(totalWords / minutes)));
-      setWpm(computedWpm);
-    } else if (totalWords > 0 && computedWpm === 0) {
-      computedWpm = 132;
-      setWpm(132);
-    }
-
     const rawRatio = totalWords > 0 ? uniqueWords / totalWords : 0.75;
     const lexicalDiversityPct = Math.min(
       98,
@@ -645,25 +601,19 @@ export const VoiceCoach: React.FC<{
       98,
       Math.max(
         72,
-        Math.round(92 - matches.length * 2.5 + (avgWordsPerSentence >= 7 ? 4 : 0))
+        Math.round(92 - hesitationMatches.length * 2.5 + (avgWordsPerSentence >= 7 ? 4 : 0))
       )
     );
 
-    const wpmDeviation = Math.abs((computedWpm || 132) - 138);
     const confidencePacingPct = Math.min(
       98,
       Math.max(
         70,
-        Math.round(94 - wpmDeviation * 0.25 - matches.length * 3)
+        Math.round(92 - hesitationMatches.length * 3)
       )
     );
 
-    const paceLabel =
-      computedWpm > 165
-        ? 'Fast Pace'
-        : computedWpm < 105 && computedWpm > 0
-        ? 'Calm / Deliberate'
-        : 'Optimal Pace';
+    const paceLabel = 'Optimal Pace';
 
     const userTurnsCount =
       dialogueLogRef.current.filter((d) => d.speaker === 'YOU').length +
@@ -690,33 +640,6 @@ export const VoiceCoach: React.FC<{
   const analyzeSpeechTelemetry = (text: string) => {
     updateCumulativeLanguageAnalytics(text, false);
   };
-
-  // Timer while speaking
-  useEffect(() => {
-    if (isListening) {
-      timerRef.current = setInterval(() => {
-        setSpeakingTime((t) => {
-          const next = t + 1;
-          const combined = (
-            finalTranscriptRef.current +
-            ' ' +
-            interimTranscriptRef.current
-          ).trim();
-          const words = combined.split(/\s+/).filter(Boolean).length;
-          const minutes = next / 60;
-          if (minutes > 0 && words > 0) {
-            setWpm(Math.min(210, Math.round(words / minutes)));
-          }
-          return next;
-        });
-      }, 1000);
-    } else {
-      if (timerRef.current) clearInterval(timerRef.current);
-    }
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [isListening]);
 
   // Real-Time Voice Activity Detection (VAD) & Exact 2.5-Second Silence Auto-Send Loop
   useEffect(() => {
@@ -778,15 +701,15 @@ export const VoiceCoach: React.FC<{
 
           const rmsGate = Math.max(
             VOICE_RMS_MIN_FLOOR,
-            Math.min(0.055, noiseFloorRmsRef.current * 2.1 + 0.004)
+            Math.min(0.045, noiseFloorRmsRef.current * 1.85 + 0.003)
           );
           const freqGate = Math.max(
             VOICE_FREQ_MIN_FLOOR,
-            Math.min(75, noiseFloorFreqRef.current * 1.65 + 6)
+            Math.min(60, noiseFloorFreqRef.current * 1.45 + 4)
           );
 
           isCurrentlySpeakingAcoustic =
-            (rms >= rmsGate && freqEnergy >= freqGate) || rms >= rmsGate * 1.4;
+            rms >= rmsGate || (rms >= rmsGate * 0.7 && freqEnergy >= freqGate);
         } catch {
           isCurrentlySpeakingAcoustic = false;
         }
@@ -1032,22 +955,139 @@ export const VoiceCoach: React.FC<{
     setLivePreviewWords('');
   };
 
+  // Unlock mobile AudioContext & speechSynthesis synchronously inside a user tap gesture
+  const unlockMobileAudioAndSpeech = () => {
+    const AudioCtx =
+      window.AudioContext || (window as any).webkitAudioContext;
+    if (AudioCtx) {
+      try {
+        if (!audioContextRef.current || audioContextRef.current.state === 'closed') {
+          audioContextRef.current = new AudioCtx();
+        }
+        if (audioContextRef.current.state === 'suspended') {
+          audioContextRef.current.resume().catch(() => {});
+        }
+      } catch {}
+    }
+
+    if ('speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.getVoices();
+        if (!window.speechSynthesis.speaking) {
+          const primer = new SpeechSynthesisUtterance('');
+          primer.volume = 0;
+          primer.rate = 1;
+          window.speechSynthesis.speak(primer);
+        }
+      } catch {}
+    }
+  };
+
+  const playServerTtsFallback = async (
+    spokenText: string,
+    resumeMicOnEnd: boolean
+  ): Promise<boolean> => {
+    if (userManuallyStoppedRef.current) return false;
+    try {
+      const activeAccent =
+        GLOBAL_ACCENTS.find((a) => a.id === selectedAccentRef.current) ||
+        GLOBAL_ACCENTS[0];
+      const res = await safeFetchJson<{ audioBase64?: string; mimeType?: string }>(
+        '/api/interview/tts',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: spokenText,
+            gender: voiceGenderRef.current,
+            accent: activeAccent.id,
+          }),
+          timeoutMs: 8000,
+          retries: 0,
+        }
+      );
+      if (
+        !res.ok ||
+        !res.data?.audioBase64 ||
+        userManuallyStoppedRef.current
+      ) {
+        return false;
+      }
+
+      const audioSrc = `data:${res.data.mimeType || 'audio/wav'};base64,${res.data.audioBase64}`;
+      const audio = new Audio(audioSrc);
+      neuralAudioRef.current = audio;
+      audio.playbackRate = Math.max(0.75, Math.min(2.0, voiceSpeedRef.current));
+
+      audio.onplay = () => {
+        if (userManuallyStoppedRef.current) {
+          audio.pause();
+          return;
+        }
+        isSpeakingRef.current = true;
+        setIsSpeaking(true);
+      };
+      const doneHandler = () => {
+        neuralAudioRef.current = null;
+        isSpeakingRef.current = false;
+        setIsSpeaking(false);
+        if (
+          resumeMicOnEnd &&
+          autoResumeRef.current &&
+          !userManuallyStoppedRef.current &&
+          !isAnalyzingRef.current
+        ) {
+          autoResumeTimerRef.current = setTimeout(() => {
+            if (
+              !userManuallyStoppedRef.current &&
+              !isSpeakingRef.current &&
+              !isAnalyzingRef.current
+            ) {
+              startMicrophoneCapture();
+            }
+          }, 450);
+        }
+      };
+      audio.onended = doneHandler;
+      audio.onerror = doneHandler;
+      await audio.play();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const speakWithBrowserNaturalVoice = (
     spokenText: string,
     resumeMicOnEnd: boolean
   ) => {
     if (userManuallyStoppedRef.current) return;
 
-    if (!('speechSynthesis' in window)) {
-      if (resumeMicOnEnd && autoResumeRef.current && !userManuallyStoppedRef.current) {
+    const triggerPostReplyListen = () => {
+      if (
+        resumeMicOnEnd &&
+        autoResumeRef.current &&
+        !userManuallyStoppedRef.current
+      ) {
         autoResumeTimerRef.current = setTimeout(() => {
-          if (!userManuallyStoppedRef.current) {
+          if (
+            !userManuallyStoppedRef.current &&
+            !isSpeakingRef.current &&
+            !isAnalyzingRef.current
+          ) {
             startMicrophoneCapture();
           }
-        }, 400);
+        }, 500);
       }
+    };
+
+    if (!('speechSynthesis' in window)) {
+      playServerTtsFallback(spokenText, resumeMicOnEnd).then((played) => {
+        if (!played) triggerPostReplyListen();
+      });
       return;
     }
+
     try {
       if (activeUtteranceRef.current) {
         activeUtteranceRef.current.onstart = null;
@@ -1057,6 +1097,10 @@ export const VoiceCoach: React.FC<{
       }
       window.speechSynthesis.cancel();
 
+      const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+      const isMobileDevice =
+        /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+
       const activeAccent =
         GLOBAL_ACCENTS.find((a) => a.id === selectedAccentRef.current) ||
         GLOBAL_ACCENTS[0];
@@ -1065,9 +1109,11 @@ export const VoiceCoach: React.FC<{
       const utterance = new SpeechSynthesisUtterance(spokenText);
       activeUtteranceRef.current = utterance;
       utterance.lang = activeAccent.langCode;
-      // Natural, fluent human pitch and pace (supports custom speed up to 2.3x and beyond)
       utterance.pitch = 1.0;
-      utterance.rate = Math.max(0.75, Math.min(3.0, voiceSpeedRef.current));
+      // Mobile TTS engines can silently drop rates > 1.85x, so keep mobile pace safe & crisp
+      utterance.rate = isMobileDevice
+        ? Math.max(0.8, Math.min(1.75, voiceSpeedRef.current))
+        : Math.max(0.75, Math.min(3.0, voiceSpeedRef.current));
       utterance.volume = 1.0;
 
       const voices = window.speechSynthesis.getVoices();
@@ -1088,26 +1134,13 @@ export const VoiceCoach: React.FC<{
         activeUtteranceRef.current = null;
         isSpeakingRef.current = false;
         setIsSpeaking(false);
-        if (
-          resumeMicOnEnd &&
-          autoResumeRef.current &&
-          !userManuallyStoppedRef.current
-        ) {
-          autoResumeTimerRef.current = setTimeout(() => {
-            if (
-              !userManuallyStoppedRef.current &&
-              !isSpeakingRef.current &&
-              !isAnalyzingRef.current
-            ) {
-              startMicrophoneCapture();
-            }
-          }, 550);
-        }
+        triggerPostReplyListen();
       };
 
       const startedAt = Date.now();
       const maxSafetyMs = Math.max(5500, Math.min(35000, spokenText.length * 130));
       let speechActuallyStarted = false;
+      let triedNeuralFallback = false;
 
       utterance.onstart = () => {
         if (userManuallyStoppedRef.current) {
@@ -1127,12 +1160,20 @@ export const VoiceCoach: React.FC<{
         activeUtteranceRef.current = null;
         isSpeakingRef.current = false;
         setIsSpeaking(false);
+        if (!triedNeuralFallback && !userManuallyStoppedRef.current) {
+          triedNeuralFallback = true;
+          playServerTtsFallback(spokenText, resumeMicOnEnd).then((played) => {
+            if (!played) triggerPostReplyListen();
+          });
+        }
       };
 
       window.speechSynthesis.speak(utterance);
+      try {
+        window.speechSynthesis.resume();
+      } catch {}
 
-      // Watchdog prevents waveform/mic from ever getting stuck if mobile browser omits onend,
-      // while waiting for TTS startup so coach never cuts itself off or listens to its own reply
+      // Watchdog prevents waveform/mic from ever getting stuck if mobile browser omits onend
       ttsWatchdogRef.current = setInterval(() => {
         if (userManuallyStoppedRef.current) {
           clearInterval(ttsWatchdogRef.current);
@@ -1148,7 +1189,21 @@ export const VoiceCoach: React.FC<{
           !window.speechSynthesis.speaking &&
           !window.speechSynthesis.pending &&
           elapsed > 400;
-        const failedToStart = !speechActuallyStarted && elapsed > 4000;
+        const failedToStart = !speechActuallyStarted && elapsed > 2200;
+
+        if (failedToStart && !triedNeuralFallback) {
+          triedNeuralFallback = true;
+          clearInterval(ttsWatchdogRef.current);
+          ttsWatchdogRef.current = null;
+          try {
+            window.speechSynthesis.cancel();
+          } catch {}
+          playServerTtsFallback(spokenText, resumeMicOnEnd).then((played) => {
+            if (!played) finishPlayback();
+          });
+          return;
+        }
+
         if (finishedAfterStart || failedToStart || elapsed > maxSafetyMs) {
           finishPlayback();
         }
@@ -1168,7 +1223,6 @@ export const VoiceCoach: React.FC<{
     stopVoicePlaybackOnly();
 
     const humanPreparedText = formatTextForHumanSpeech(text);
-    // Speak immediately (0ms delay) with brisk 1.15x natural fluency
     speakWithBrowserNaturalVoice(humanPreparedText, resumeMicOnEnd);
   };
 
@@ -1444,10 +1498,18 @@ export const VoiceCoach: React.FC<{
           }
         };
         mediaRecorderRef.current = recorder;
-        try {
-          recorder.start(100);
-        } catch {
+        const isSafariOrIOS =
+          /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+          (/Safari/i.test(navigator.userAgent) && !/Chrome|Chromium|Edg/i.test(navigator.userAgent));
+        // iOS Safari / WebKit audio/mp4 produces broken fragments with tiny timeslices; use whole-turn recording there
+        if (isSafariOrIOS) {
           recorder.start();
+        } else {
+          try {
+            recorder.start(250);
+          } catch {
+            recorder.start();
+          }
         }
       }
       return true;
@@ -1460,11 +1522,11 @@ export const VoiceCoach: React.FC<{
         err?.name === 'NotReadableError' ||
         err?.name === 'TrackStartError';
 
-      let msg = 'Allow mic permissions in Site Settings';
+      let msg = 'Allow mic permissions in browser Site Settings to speak with Voice Coach.';
       if (isNotFound) {
-        msg = 'No microphone found on this device. Please connect a microphone.';
+        msg = 'No microphone found on this device. Please connect a microphone and retry.';
       } else if (isBusy) {
-        msg = 'Microphone is currently in use by another app. Close it and retry.';
+        msg = 'Microphone is in use by another app. Close it and retry.';
       }
       setMicPermissionError(msg);
       return false;
@@ -1476,19 +1538,7 @@ export const VoiceCoach: React.FC<{
     stopVoicePlaybackOnly();
     setMicPermissionError(null);
 
-    // Synchronously unlock AudioContext directly on the user's touch/click gesture (crucial for iOS Safari)
-    const AudioCtx =
-      window.AudioContext || (window as any).webkitAudioContext;
-    if (AudioCtx) {
-      try {
-        if (!audioContextRef.current || audioContextRef.current.state === 'closed') {
-          audioContextRef.current = new AudioCtx();
-        }
-        if (audioContextRef.current.state === 'suspended') {
-          audioContextRef.current.resume().catch(() => {});
-        }
-      } catch {}
-    }
+    unlockMobileAudioAndSpeech();
 
     // Clear any stale partial transcripts from prior turns so only fresh speech is sent
     finalTranscriptRef.current = '';
@@ -1498,14 +1548,22 @@ export const VoiceCoach: React.FC<{
     hasRecordedVoiceRef.current = false;
     acousticSpeechActiveRef.current = false;
     voiceFrameCountRef.current = 0;
-    noiseFloorRmsRef.current = 0.008;
-    noiseFloorFreqRef.current = 12;
+    noiseFloorRmsRef.current = 0.005;
+    noiseFloorFreqRef.current = 6;
     micStartedAtRef.current = Date.now();
     setLivePreviewWords('');
     setSilenceElapsedMs(0);
 
     isListeningRef.current = true;
     setIsListening(true);
+
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+    const isIOS =
+      /iPhone|iPad|iPod/i.test(ua) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isAndroid = /Android/i.test(ua);
+    const isSafariOnly =
+      /Safari/i.test(ua) && !/Chrome|Chromium|Edg/i.test(ua);
 
     const startFallbackRecorderOnStream = () => {
       if (
@@ -1543,17 +1601,20 @@ export const VoiceCoach: React.FC<{
           }
         };
         mediaRecorderRef.current = recorder;
-        try {
-          recorder.start(100);
-        } catch {
+        if (isIOS || isSafariOnly) {
           recorder.start();
+        } else {
+          try {
+            recorder.start(250);
+          } catch {
+            recorder.start();
+          }
         }
       } catch {
         // Non-blocking
       }
     };
 
-    // 1. Start Web Speech API directly on the user gesture for zero-latency recognition
     const startSpeechRecognitionInstance = (): boolean => {
       const SpeechRecognition =
         (window as any).SpeechRecognition ||
@@ -1577,7 +1638,8 @@ export const VoiceCoach: React.FC<{
           GLOBAL_ACCENTS[0];
 
         const recognition = new SpeechRecognition();
-        recognition.continuous = true;
+        // On Android Chrome, continuous=false avoids duplicated transcript chunks across results
+        recognition.continuous = !isAndroid;
         recognition.interimResults = true;
         recognition.lang = activeAccent.langCode || 'en-US';
 
@@ -1627,13 +1689,14 @@ export const VoiceCoach: React.FC<{
             e?.error === 'network' ||
             e?.error === 'audio-capture' ||
             e?.error === 'service-not-allowed' ||
-            e?.error === 'not-allowed'
+            e?.error === 'not-allowed' ||
+            e?.error === 'aborted'
           ) {
             speechRecognitionFailedRef.current = true;
             if (mediaStreamRef.current && e?.error !== 'not-allowed') {
               startFallbackRecorderOnStream();
-            } else if (!mediaStreamRef.current) {
-              setMicPermissionError('Allow mic permissions in Site Settings');
+            } else if (e?.error === 'not-allowed' && !mediaStreamRef.current) {
+              setMicPermissionError('Allow mic permissions in browser Site Settings to speak with Voice Coach.');
             }
           }
         };
@@ -1654,7 +1717,7 @@ export const VoiceCoach: React.FC<{
               ) {
                 startSpeechRecognitionInstance();
               }
-            }, 250);
+            }, 180);
           }
         };
 
@@ -1669,22 +1732,23 @@ export const VoiceCoach: React.FC<{
 
     speechRecognitionFailedRef.current = false;
 
-    const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
-    const isMobileOrSafari =
-      /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua) ||
-      (/Safari/i.test(ua) && !/Chrome|Chromium|Edg/i.test(ua));
-
     const SpeechRecognitionCtor =
       (window as any).SpeechRecognition ||
       (window as any).webkitSpeechRecognition;
-    const useSpeechRec = Boolean(SpeechRecognitionCtor) && !isMobileOrSafari;
 
-    // 1. Always start audio stream + MediaRecorder backup so mobile/Safari/Firefox/Edge never suffer OS mic lock
+    // Enable native SpeechRecognition on desktop AND Android Chrome; use MediaRecorder cleanly on iOS/Safari
+    const useSpeechRec = Boolean(SpeechRecognitionCtor) && !isIOS && !isSafariOnly;
+
+    // Start Web Speech API synchronously inside tap gesture on Android if supported,
+    // while acquiring getUserMedia + MediaRecorder backup stream for waveform & fallback transcription
+    let speechRecOk = false;
+    if (useSpeechRec && isAndroid) {
+      speechRecOk = startSpeechRecognitionInstance();
+    }
+
     const audioStreamOk = await startAudioStreamAndRecorder(true);
 
-    // 2. Start Web Speech API on desktop Chromium browsers for instant live captions alongside MediaRecorder backup
-    let speechRecOk = false;
-    if (useSpeechRec && audioStreamOk) {
+    if (useSpeechRec && !isAndroid && audioStreamOk) {
       speechRecOk = startSpeechRecognitionInstance();
       if (!speechRecOk) {
         speechRecognitionFailedRef.current = true;
@@ -1692,28 +1756,22 @@ export const VoiceCoach: React.FC<{
       }
     } else if (!useSpeechRec) {
       speechRecognitionFailedRef.current = true;
+    } else if (useSpeechRec && isAndroid && !speechRecOk && audioStreamOk) {
+      speechRecOk = startSpeechRecognitionInstance();
+      if (!speechRecOk) {
+        speechRecognitionFailedRef.current = true;
+        startFallbackRecorderOnStream();
+      }
     }
 
-    // If audio access failed, reset listening state cleanly
     if (!audioStreamOk && !speechRecOk) {
       stopMicrophoneCapture();
     }
   };
 
+
   const toggleRecording = () => {
-    // Synchronously unlock AudioContext directly on the user's click gesture
-    const AudioCtx =
-      window.AudioContext || (window as any).webkitAudioContext;
-    if (AudioCtx) {
-      try {
-        if (!audioContextRef.current || audioContextRef.current.state === 'closed') {
-          audioContextRef.current = new AudioCtx();
-        }
-        if (audioContextRef.current.state === 'suspended') {
-          audioContextRef.current.resume().catch(() => {});
-        }
-      } catch {}
-    }
+    unlockMobileAudioAndSpeech();
 
     if (isListening) {
       const pendingText = (
@@ -1937,16 +1995,14 @@ export const VoiceCoach: React.FC<{
       spokenReply,
       sectionToImprove:
         fillers.length > 0
-          ? `In your phrase "${targetPhrase}", replace filler words (${Array.from(
-              new Set(fillers.map((f) => f.toLowerCase()))
-            ).join(', ')}) with a brief silent pause.`
+          ? `In your phrase "${targetPhrase}", tighten your phrasing by replacing hesitation words with a brief silent pause.`
           : wordCount < 6
           ? `Your statement was very concise—feel free to expand with more details or follow-up questions.`
           : `Your sentence structure in "${targetPhrase}" is articulate—maintain this natural speaking rhythm and steady volume.`,
       fluencyCritique:
         fillers.length > 0
-          ? `You used ${fillers.length} filler word(s). Aim for a steady ${wpm || 135} WPM pace with deliberate pauses.`
-          : `Smooth speaking rhythm (${wpm || 135} WPM). Keep emphasizing key action verbs.`,
+          ? `Minimize hesitation words and aim for a steady speaking rhythm with deliberate pauses.`
+          : `Smooth speaking rhythm. Keep emphasizing key action verbs.`,
       grammarCritique: hasWeakConnectors
         ? `Replace casual connectors like "and then" or "so like" with structured transitions such as "Additionally" or "Consequently."`
         : `Clear sentence structure. Maintain consistent verb tenses throughout your explanation.`,
@@ -2149,10 +2205,6 @@ export const VoiceCoach: React.FC<{
     setLivePreviewWords('');
     setSilenceElapsedMs(0);
     setCritique(null);
-    setSpeakingTime(0);
-    setWpm(0);
-    setFillerWordsCount(0);
-    setDetectedFillers([]);
     const emptyAnalytics: UserLanguageAnalytics = {
       totalWordsSpoken: 0,
       uniqueWordsCount: 0,
@@ -2169,10 +2221,6 @@ export const VoiceCoach: React.FC<{
     setLanguageAnalytics(emptyAnalytics);
     SESSION_VOICE_STORE.dialogueLog = [];
     SESSION_VOICE_STORE.critique = null;
-    SESSION_VOICE_STORE.speakingTime = 0;
-    SESSION_VOICE_STORE.wpm = 0;
-    SESSION_VOICE_STORE.fillerWordsCount = 0;
-    SESSION_VOICE_STORE.detectedFillers = [];
     SESSION_VOICE_STORE.currentCoachPrompt = '';
     SESSION_VOICE_STORE.analytics = emptyAnalytics;
   };
@@ -2193,23 +2241,21 @@ export const VoiceCoach: React.FC<{
       <div className="absolute bottom-0 left-1/4 w-80 h-80 bg-sky-400/[0.05] rounded-full blur-3xl pointer-events-none" />
 
       {/* Top Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200/90 pb-4">
-        {/* Left header area kept empty as requested */}
-        <div />
-
+      <div className="flex flex-wrap items-center justify-end gap-2.5 border-b border-stone-200/90 pb-4">
         {/* Male / Female Voice Selector + Fast Speed Selector */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-end">
           <div className="flex items-center gap-1 p-1 bg-stone-100/90 rounded-xl border border-stone-200/90 text-xs shadow-2xs">
             <button
               type="button"
               onClick={() => {
+                unlockMobileAudioAndSpeech();
                 setVoiceGender('Male');
                 voiceGenderRef.current = 'Male';
                 if (currentCoachPrompt) {
                   speakText(currentCoachPrompt, false);
                 }
               }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition cursor-pointer ${
+              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg font-semibold transition cursor-pointer ${
                 voiceGender === 'Male'
                   ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-stone-950 shadow-xs font-bold'
                   : 'text-stone-600 hover:text-stone-900'
@@ -2221,13 +2267,14 @@ export const VoiceCoach: React.FC<{
             <button
               type="button"
               onClick={() => {
+                unlockMobileAudioAndSpeech();
                 setVoiceGender('Female');
                 voiceGenderRef.current = 'Female';
                 if (currentCoachPrompt) {
                   speakText(currentCoachPrompt, false);
                 }
               }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition cursor-pointer ${
+              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg font-semibold transition cursor-pointer ${
                 voiceGender === 'Female'
                   ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-stone-950 shadow-xs font-bold'
                   : 'text-stone-600 hover:text-stone-900'
@@ -2239,19 +2286,20 @@ export const VoiceCoach: React.FC<{
           </div>
 
           {/* Voice Speed Control */}
-          <div className="flex items-center gap-1 p-1 bg-stone-100/90 rounded-xl border border-stone-200/90 text-xs overflow-x-auto shadow-2xs">
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-stone-100/90 rounded-xl border border-stone-200/90 text-xs shadow-2xs">
             {[1.0, 1.25, 1.5, 1.75, 2.0, 2.3].map((spd) => (
               <button
                 key={spd}
                 type="button"
                 onClick={() => {
+                  unlockMobileAudioAndSpeech();
                   setVoiceSpeed(spd);
                   voiceSpeedRef.current = spd;
                   if (currentCoachPrompt) {
                     speakText(currentCoachPrompt, false);
                   }
                 }}
-                className={`px-2.5 py-1.5 rounded-lg font-mono font-semibold transition cursor-pointer whitespace-nowrap ${
+                className={`px-2 sm:px-2.5 py-1.5 rounded-lg font-mono font-semibold transition cursor-pointer whitespace-nowrap ${
                   voiceSpeed === spd
                     ? 'bg-white text-amber-900 border border-amber-300 shadow-2xs font-bold'
                     : 'text-stone-600 hover:text-stone-900'
@@ -2330,7 +2378,10 @@ export const VoiceCoach: React.FC<{
               {currentCoachPrompt && (
                 <button
                   type="button"
-                  onClick={() => speakText(currentCoachPrompt, false)}
+                  onClick={() => {
+                    unlockMobileAudioAndSpeech();
+                    speakText(currentCoachPrompt, false);
+                  }}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-50 border border-stone-200 hover:border-amber-400 text-xs font-semibold text-stone-700 hover:text-amber-900 shadow-2xs transition cursor-pointer"
                 >
                   <Volume2 className="w-4 h-4 text-amber-600" />
@@ -2465,9 +2516,6 @@ export const VoiceCoach: React.FC<{
                     </strong>
                   </span>
                 </span>
-                <span className="font-mono text-stone-700 font-medium">
-                  {speakingTime}s · {wpm} WPM · {fillerWordsCount} Fillers
-                </span>
               </div>
 
               {/* Natural 2.5s Silence Auto-Send Countdown Bar */}
@@ -2497,14 +2545,14 @@ export const VoiceCoach: React.FC<{
 
             {/* Concise Site Settings Mic Permission Alert */}
             {micPermissionError && (
-              <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-amber-50/90 border border-amber-300 text-amber-900 text-xs sm:text-sm animate-in fade-in duration-200">
-                <div className="flex items-center gap-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-amber-50/90 border border-amber-300 text-amber-900 text-xs sm:text-sm animate-in fade-in duration-200">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                  <p className="font-semibold text-amber-950 text-xs">
+                  <p className="font-semibold text-amber-950 text-xs leading-snug">
                     {micPermissionError}
                   </p>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
                   <button
                     type="button"
                     onClick={() => {
@@ -2527,14 +2575,14 @@ export const VoiceCoach: React.FC<{
               </div>
             )}
 
-            {/* Action Controls — Mic Button, Send Now, Stop, and Reset */}
+            {/* Action Controls — Mic Button, Send Voice, Stop, and Reset */}
             <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={toggleRecording}
                   disabled={isAnalyzing || isTranscribingAudio}
-                  className={`flex items-center gap-2.5 px-6 py-3.5 rounded-xl text-xs sm:text-sm font-bold transition shadow-md hover:shadow-lg cursor-pointer disabled:opacity-50 active:scale-95 ${
+                  className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-5 sm:px-6 py-3.5 rounded-xl text-xs sm:text-sm font-bold transition shadow-md hover:shadow-lg cursor-pointer disabled:opacity-50 active:scale-95 ${
                     isListening
                       ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 text-white shadow-emerald-600/25 animate-pulse'
                       : 'bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:from-amber-400 hover:to-amber-500 text-stone-950 shadow-amber-500/25'
@@ -2542,32 +2590,47 @@ export const VoiceCoach: React.FC<{
                 >
                   {isListening ? (
                     <>
-                      <Mic className="w-4 h-4 animate-bounce" />
-                      <span>Listening (2.5s Auto-Send)</span>
+                      <Mic className="w-4 h-4 animate-bounce shrink-0" />
+                      <span>Tap to Send / Listening</span>
                     </>
                   ) : (
                     <>
-                      <Mic className="w-4 h-4 text-stone-950" />
+                      <Mic className="w-4 h-4 text-stone-950 shrink-0" />
                       <span>Start Speaking (Mic)</span>
                     </>
                   )}
                 </button>
 
-                {isListening && livePreviewWords.trim().length > 0 && (
+                {isListening && (
                   <button
                     type="button"
-                    onClick={() => submitSpokenText(livePreviewWords.trim(), true)}
-                    className="flex items-center gap-1.5 px-4 py-3.5 rounded-xl text-xs sm:text-sm font-bold bg-stone-900 hover:bg-stone-800 text-white transition shadow-sm cursor-pointer"
+                    onClick={() => {
+                      unlockMobileAudioAndSpeech();
+                      const spoken = (
+                        finalTranscriptRef.current +
+                        ' ' +
+                        interimTranscriptRef.current
+                      ).trim() || livePreviewWords.trim();
+                      if (spoken) {
+                        submitSpokenText(spoken, true);
+                      } else if (
+                        mediaRecorderRef.current &&
+                        mediaRecorderRef.current.state === 'recording'
+                      ) {
+                        stopAndTranscribeMediaRecorder(true);
+                      }
+                    }}
+                    className="flex items-center justify-center gap-1.5 px-4 py-3.5 rounded-xl text-xs sm:text-sm font-bold bg-stone-900 hover:bg-stone-800 text-white transition shadow-sm cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Send Now</span>
+                    <span>Send Voice</span>
                   </button>
                 )}
 
                 <button
                   type="button"
                   onClick={stopAllVoiceAndMic}
-                  className="flex items-center gap-1.5 px-4.5 py-3.5 rounded-xl text-xs sm:text-sm font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition shadow-2xs cursor-pointer"
+                  className="flex items-center justify-center gap-1.5 px-4 py-3.5 rounded-xl text-xs sm:text-sm font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition shadow-2xs cursor-pointer"
                 >
                   <Square className="w-3.5 h-3.5 fill-current" />
                   <span>Stop</span>
@@ -2652,7 +2715,7 @@ export const VoiceCoach: React.FC<{
                     : '—'}
                 </div>
               </div>
-              <div className="bg-[#FDFCF9] border border-stone-200/80 rounded-xl p-2.5 shadow-2xs">
+              <div className="col-span-2 sm:col-span-2 bg-[#FDFCF9] border border-stone-200/80 rounded-xl p-2.5 shadow-2xs">
                 <div className="text-[10px] text-stone-500 uppercase font-semibold">
                   Confidence &amp; Pace
                 </div>
@@ -2664,18 +2727,10 @@ export const VoiceCoach: React.FC<{
                     : '—'}
                 </div>
               </div>
-              <div className="bg-[#FDFCF9] border border-stone-200/80 rounded-xl p-2.5 shadow-2xs">
-                <div className="text-[10px] text-stone-500 uppercase font-semibold">
-                  Speech Rate
-                </div>
-                <div className="text-base font-bold text-stone-900 font-mono mt-0.5">
-                  {wpm > 0 ? `${wpm} WPM` : '—'}
-                </div>
-              </div>
             </div>
 
             {/* Session Speech Telemetry Bar */}
-            <div className="bg-stone-50 border border-stone-200 rounded-xl p-3 grid grid-cols-4 gap-2 text-center shadow-2xs">
+            <div className="bg-stone-50 border border-stone-200 rounded-xl p-3 grid grid-cols-2 gap-3 text-center shadow-2xs">
               <div>
                 <div className="text-[10px] text-stone-500 uppercase font-semibold">
                   Total Words
@@ -2690,22 +2745,6 @@ export const VoiceCoach: React.FC<{
                 </div>
                 <div className="text-xs font-bold font-mono text-amber-800 mt-0.5">
                   {languageAnalytics.uniqueWordsCount}
-                </div>
-              </div>
-              <div className="border-l border-stone-200">
-                <div className="text-[10px] text-stone-500 uppercase font-semibold">
-                  Speaking Time
-                </div>
-                <div className="text-xs font-bold font-mono text-stone-900 mt-0.5">
-                  {speakingTime}s
-                </div>
-              </div>
-              <div className="border-l border-stone-200">
-                <div className="text-[10px] text-stone-500 uppercase font-semibold">
-                  Fillers Used
-                </div>
-                <div className="text-xs font-bold font-mono text-rose-600 mt-0.5">
-                  {fillerWordsCount}
                 </div>
               </div>
             </div>
@@ -2762,7 +2801,10 @@ export const VoiceCoach: React.FC<{
                     </span>
                     <button
                       type="button"
-                      onClick={() => speakText(critique.refinedVersion, false)}
+                      onClick={() => {
+                        unlockMobileAudioAndSpeech();
+                        speakText(critique.refinedVersion, false);
+                      }}
                       className="text-[11px] text-emerald-800 hover:text-emerald-950 font-semibold flex items-center gap-1 cursor-pointer"
                     >
                       <Volume2 className="w-3.5 h-3.5" />
@@ -2803,16 +2845,6 @@ export const VoiceCoach: React.FC<{
               </div>
             )}
 
-            {detectedFillers.length > 0 && (
-              <div className="bg-rose-50/90 border border-rose-200 rounded-xl p-3 shadow-2xs">
-                <div className="text-[11px] font-semibold text-rose-950 mb-1">
-                  Filler Words Detected in Session:
-                </div>
-                <div className="text-xs text-rose-700 font-medium">
-                  {detectedFillers.map((f) => `"${f}"`).join(' · ')}
-                </div>
-              </div>
-            )}
           </div>
         </div>
       </div>

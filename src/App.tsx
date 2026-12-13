@@ -8,11 +8,9 @@ import {
   FileText,
   Compass,
   User,
-  ShieldCheck,
   Menu,
   X,
   LogOut,
-  Flame,
   ArrowLeft,
   Bell,
   BellRing,
@@ -1508,7 +1506,7 @@ export default function App() {
   ];
 
   return (
-    <div className="relative min-h-screen pp-ambient-bg text-slate-900 flex flex-col font-sans selection:bg-slate-800 selection:text-white">
+    <div className="relative min-h-screen overflow-x-clip pp-ambient-bg text-slate-900 flex flex-col font-sans selection:bg-slate-800 selection:text-white">
       {/* Architectural Background Canvas - Luminous Bright Blue & Classy */}
       <div
         aria-hidden="true"
@@ -1522,24 +1520,24 @@ export default function App() {
 
       {/* Top Navigation - Classy Refined Header */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-2xs">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+        <div className="max-w-7xl mx-auto px-2.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
           {/* Official Pro Placement Inner App Logo & Brand + Step-Back Button */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             {(activeTab !== 'contents' || tabHistory.length > 1) && (
               <button
                 type="button"
                 onClick={handleStepBack}
                 aria-label="Go back to previous page"
                 title="Back to previous page"
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 border border-slate-200 text-xs font-semibold transition cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 border border-slate-200 text-xs font-semibold transition cursor-pointer shrink-0"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Back</span>
+                <span className="hidden sm:inline">Back</span>
               </button>
             )}
             <button
               onClick={() => handleTabChange('contents')}
-              className="flex items-center gap-2.5 transition text-left cursor-pointer"
+              className="flex items-center gap-2 transition text-left cursor-pointer min-w-0"
               title="Pro Placement"
             >
               <ProPlacementAppLogo size="sm" showTextBeside />
@@ -1574,25 +1572,6 @@ export default function App() {
 
           {/* Action Zone */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* Daily Streak Indicator in Glassy Pink with Phone Alert Modal */}
-            <button
-              type="button"
-              onClick={() => {
-                setNotificationsInitialView('streak');
-                setShowNotificationsModal(true);
-              }}
-              title="Click to view Streak & configure Phone Retention Notifications"
-              className="relative overflow-hidden flex items-center gap-1.5 px-2.5 py-1.5 bg-gradient-to-b from-[#FFF0F5] via-[#FCE7F3] to-[#FBCFE8] hover:from-[#FCE7F3] hover:to-[#F472B6]/30 border border-pink-300 rounded-xl text-xs select-none shadow-[0_2px_8px_rgba(244,114,182,0.2),inset_0_1px_1px_rgba(255,255,255,0.95)] before:absolute before:inset-x-0 before:top-0 before:h-[45%] before:bg-gradient-to-b before:from-white/80 before:to-transparent before:pointer-events-none transition cursor-pointer"
-            >
-              <Flame className="w-3.5 h-3.5 text-pink-600 fill-pink-400 drop-shadow-[0_1px_3px_rgba(236,72,153,0.4)] relative z-10" />
-              <span className="font-mono font-bold text-black tabular-nums relative z-10">
-                {currentProfile.streakDays}d
-              </span>
-              {currentProfile.streakShieldActive && (
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 relative z-10" />
-              )}
-            </button>
-
             {/* Notifications & Admin Broadcast Bell Button */}
             <button
               type="button"
@@ -1707,7 +1686,7 @@ export default function App() {
       />
 
       {/* Main Content Area */}
-      <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6">
+      <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 overflow-x-clip">
         {activeTab === 'contents' && (
           <ContentsList
             currentProfile={currentProfile}
@@ -1909,7 +1888,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-20 right-4 sm:right-6 z-50 max-w-sm bg-white border border-amber-300 rounded-2xl shadow-2xl p-3.5 flex items-start gap-3 animate-in fade-in slide-in-from-top-3 duration-200"
+          className="fixed top-20 left-3 right-3 sm:left-auto sm:right-6 z-50 sm:max-w-sm bg-white border border-amber-300 rounded-2xl shadow-2xl p-3.5 flex items-start gap-3 animate-in fade-in slide-in-from-top-3 duration-200"
         >
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#07162B] via-[#0B2545] to-[#1D4E89] text-[#D4AF37] flex items-center justify-center shrink-0">
             <Megaphone className="w-4 h-4" />
@@ -1953,7 +1932,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-7 left-4 sm:left-6 z-40 px-4 py-2.5 bg-gradient-to-r from-[#07162B] via-[#0B2545] to-[#1D4E89] text-white text-xs font-semibold rounded-xl shadow-2xl border border-[#D4AF37]/50 flex items-center gap-2.5"
+          className="fixed bottom-7 left-3 right-3 sm:left-6 sm:right-auto max-w-[calc(100vw-1.5rem)] z-40 px-4 py-2.5 bg-gradient-to-r from-[#07162B] via-[#0B2545] to-[#1D4E89] text-white text-xs font-semibold rounded-xl shadow-2xl border border-[#D4AF37]/50 flex items-center gap-2.5"
         >
           <MailCheck className="w-4 h-4 text-[#D4AF37] shrink-0" />
           <span>{welcomeEmailNotice}</span>

@@ -160,15 +160,15 @@ export const CurriculumRoadmap: React.FC<CurriculumRoadmapProps> = ({
                     : 'bg-[#FAFAFA] border-gray-200 text-gray-800 hover:border-gray-300'
                 }`}
               >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono font-bold text-[#D4AF37]">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <span className="text-xs font-mono font-bold text-[#D4AF37] shrink-0">
                       Month 0{m.month}
                     </span>
-                    <span className="text-sm font-bold">{m.title}</span>
+                    <span className="text-sm font-bold leading-snug break-words">{m.title}</span>
                   </div>
                   <div
-                    className={`text-xs mt-0.5 ${
+                    className={`text-xs mt-0.5 leading-relaxed break-words ${
                       isSelected ? 'text-gray-200' : 'text-gray-500'
                     }`}
                   >
@@ -273,13 +273,13 @@ export const CurriculumRoadmap: React.FC<CurriculumRoadmapProps> = ({
         </div>
 
         {/* 2. Daily Practice Questions for this Day */}
-        <div className="bg-white p-4 rounded-xl border border-gray-200 space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-gray-800">
-              <BookOpen className="w-4 h-4 text-[#D4AF37]" />
-              <span>Daily Questions for Day {activeDay.day} ({activeDay.topic})</span>
+        <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-gray-200 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-start gap-1.5 text-xs font-bold text-gray-800 min-w-0">
+              <BookOpen className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
+              <span className="leading-snug break-words">Daily Questions for Day {activeDay.day} ({activeDay.topic})</span>
             </div>
-            <span className="text-[11px] font-medium text-gray-500">
+            <span className="text-[11px] font-medium text-gray-500 shrink-0">
               3 Questions (Tech · Quant · Interview)
             </span>
           </div>
@@ -344,22 +344,22 @@ export const CurriculumRoadmap: React.FC<CurriculumRoadmapProps> = ({
         <div className="flex flex-col space-y-3">
           {/* DSA Practice Hub */}
           <div className="bg-white p-3.5 rounded-xl border border-gray-200 space-y-2">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-gray-800">
-              <Target className="w-4 h-4 text-[#D4AF37]" />
-              <span>DSA Target Problems ({activeDay.topic})</span>
+            <div className="flex items-start gap-1.5 text-xs font-bold text-gray-800">
+              <Target className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
+              <span className="leading-snug break-words">DSA Target Problems ({activeDay.topic})</span>
             </div>
             <div className="flex flex-col space-y-1.5">
               {activeDay.dsaTargets.map((dsa, i) => (
                 <div
                   key={i}
-                  className="flex items-center justify-between bg-[#FAFAFA] px-3 py-2 rounded-lg border border-gray-200 text-xs"
+                  className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 bg-[#FAFAFA] px-3 py-2 rounded-lg border border-gray-200 text-xs"
                 >
-                  <span className="text-gray-800 font-medium">{dsa}</span>
+                  <span className="text-gray-800 font-medium break-words leading-snug">{dsa}</span>
                   {onStartDSA && (
                     <button
                       type="button"
                       onClick={() => onStartDSA(dsa)}
-                      className="text-xs text-[#0B2545] font-bold ml-3 shrink-0 hover:underline"
+                      className="text-xs text-[#0B2545] font-bold shrink-0 hover:underline"
                     >
                       Solve →
                     </button>
@@ -370,19 +370,19 @@ export const CurriculumRoadmap: React.FC<CurriculumRoadmapProps> = ({
           </div>
 
           {/* Aptitude Drill */}
-          <div className="bg-white p-3.5 rounded-xl border border-gray-200 flex items-center justify-between gap-3 text-xs">
-            <div className="space-y-0.5">
+          <div className="bg-white p-3.5 rounded-xl border border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="space-y-0.5 min-w-0">
               <div className="flex items-center gap-1.5 font-bold text-gray-800">
-                <BookOpen className="w-4 h-4 text-[#D4AF37]" />
+                <BookOpen className="w-4 h-4 text-[#D4AF37] shrink-0" />
                 <span>Aptitude &amp; Core CS Drill</span>
               </div>
-              <p className="text-gray-600">{activeDay.aptitudeTarget}</p>
+              <p className="text-gray-600 break-words leading-relaxed">{activeDay.aptitudeTarget}</p>
             </div>
             {onStartAptitude && (
               <button
                 type="button"
                 onClick={onStartAptitude}
-                className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#07162B] via-[#0B2545] to-[#1D4E89] hover:from-[#0B2545] hover:to-[#2563EB] text-white font-bold shrink-0"
+                className="w-full sm:w-auto px-3 py-2 sm:py-1.5 rounded-lg bg-gradient-to-r from-[#07162B] via-[#0B2545] to-[#1D4E89] hover:from-[#0B2545] hover:to-[#2563EB] text-white font-bold shrink-0 text-center"
               >
                 Practice →
               </button>
@@ -390,19 +390,19 @@ export const CurriculumRoadmap: React.FC<CurriculumRoadmapProps> = ({
           </div>
 
           {/* Voice Coach Session */}
-          <div className="bg-white p-3.5 rounded-xl border border-gray-200 flex items-center justify-between gap-3 text-xs">
-            <div className="space-y-0.5">
+          <div className="bg-white p-3.5 rounded-xl border border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="space-y-0.5 min-w-0">
               <div className="flex items-center gap-1.5 font-bold text-gray-800">
-                <Sparkles className="w-4 h-4 text-[#D4AF37]" />
+                <Sparkles className="w-4 h-4 text-[#D4AF37] shrink-0" />
                 <span>Voice Coach Behavioral Drill</span>
               </div>
-              <p className="text-gray-600">{activeDay.communicationTarget}</p>
+              <p className="text-gray-600 break-words leading-relaxed">{activeDay.communicationTarget}</p>
             </div>
             {onStartComm && (
               <button
                 type="button"
                 onClick={onStartComm}
-                className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#07162B] via-[#0B2545] to-[#1D4E89] hover:from-[#0B2545] hover:to-[#2563EB] text-white font-bold shrink-0"
+                className="w-full sm:w-auto px-3 py-2 sm:py-1.5 rounded-lg bg-gradient-to-r from-[#07162B] via-[#0B2545] to-[#1D4E89] hover:from-[#0B2545] hover:to-[#2563EB] text-white font-bold shrink-0 text-center"
               >
                 Speak →
               </button>
@@ -413,7 +413,7 @@ export const CurriculumRoadmap: React.FC<CurriculumRoadmapProps> = ({
 
       {/* Month Days Syllabus List — Shown Vertically One by One Below */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between text-xs text-gray-600">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs text-gray-600">
           <span className="font-bold text-gray-800">
             Month {selectedMonth} Day-by-Day Syllabus (Days{' '}
             {(selectedMonth - 1) * 30 + 1} to {selectedMonth * 30})
@@ -428,7 +428,7 @@ export const CurriculumRoadmap: React.FC<CurriculumRoadmapProps> = ({
               <div
                 key={d.day}
                 onClick={() => setActiveDayNumber(d.day)}
-                className={`w-full p-3 rounded-xl border transition cursor-pointer flex items-center justify-between gap-3 ${
+                className={`w-full p-3 rounded-xl border transition cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 ${
                   isActive
                     ? 'bg-gradient-to-r from-[#07162B] via-[#0B2545] to-[#1D4E89] border-[#1D4E89] text-white'
                     : d.completed
@@ -436,21 +436,21 @@ export const CurriculumRoadmap: React.FC<CurriculumRoadmapProps> = ({
                     : 'bg-white border-gray-200 text-gray-800 hover:border-gray-300'
                 }`}
               >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                     <span
-                      className={`text-xs font-mono font-bold ${
+                      className={`text-xs font-mono font-bold shrink-0 ${
                         isActive ? 'text-[#FDE047]' : 'text-[#B8860B]'
                       }`}
                     >
                       Day {d.day}
                     </span>
-                    <span className="text-xs sm:text-sm font-bold truncate">
+                    <span className="text-xs sm:text-sm font-bold leading-snug break-words">
                       {d.topic}
                     </span>
                   </div>
                   <div
-                    className={`text-[11px] truncate mt-0.5 ${
+                    className={`text-[11px] leading-relaxed break-words mt-1 ${
                       isActive ? 'text-gray-200' : 'text-gray-500'
                     }`}
                   >
@@ -464,7 +464,7 @@ export const CurriculumRoadmap: React.FC<CurriculumRoadmapProps> = ({
                     e.stopPropagation();
                     toggleDayCompletion(d.day);
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0 transition ${
+                  className={`self-start sm:self-center px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0 transition ${
                     d.completed
                       ? 'bg-emerald-600 text-white'
                       : isActive

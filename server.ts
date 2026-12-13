@@ -2897,8 +2897,10 @@ app.post('/api/interview/transcribe', async (req, res) => {
         ? mimeType.split(';')[0].trim().toLowerCase()
         : 'audio/webm';
     const safeMime =
-      rawMime === 'audio/m4a' || rawMime === 'audio/x-m4a'
+      rawMime === 'audio/m4a' || rawMime === 'audio/x-m4a' || rawMime === 'video/mp4'
         ? 'audio/mp4'
+        : rawMime === 'video/webm'
+        ? 'audio/webm'
         : rawMime;
 
     const audioDigest = crypto
@@ -2930,7 +2932,7 @@ app.post('/api/interview/transcribe', async (req, res) => {
               },
             }),
             new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error('Transcribe timeout')), 5000)
+              setTimeout(() => reject(new Error('Transcribe timeout')), 16000)
             ),
           ]);
           const text = (aiResponse.text || '').replace(/^["']|["']$/g, '').trim();
@@ -2948,6 +2950,7 @@ app.post('/api/interview/transcribe', async (req, res) => {
         const transcribeModels = [
           'gemini-3.5-transcribe',
           'gemini-3.8-flash',
+          'gemini-4-hydrogen',
         ];
         for (const tModel of transcribeModels) {
           try {

@@ -170,7 +170,6 @@ export const AptitudeArena: React.FC<AptitudeArenaProps> = ({ onScoreUpdate }) =
   const mockCorrectCount = Object.entries(mockAnswers).filter(
     ([qIdx, ans]) => mockQuestions[parseInt(qIdx, 10)]?.correctIndex === ans
   ).length;
-  const mockAccuracy = mockQuestions.length > 0 ? Math.round((mockCorrectCount / mockQuestions.length) * 100) : 0;
 
   return (
     <div className="bg-white border border-gray-200 rounded-2xl p-4 sm:p-6 shadow-xs text-gray-900">
@@ -273,13 +272,6 @@ export const AptitudeArena: React.FC<AptitudeArenaProps> = ({ onScoreUpdate }) =
                 <span className="text-gray-500">
                   Correct: <strong className="text-emerald-600">{totalCorrect}</strong>
                 </span>
-                <span className="text-gray-300">·</span>
-                <span className="text-gray-500">
-                  Accuracy:{' '}
-                  <strong className="text-[#B8860B]">
-                    {totalAttempted > 0 ? Math.round((totalCorrect / totalAttempted) * 100) : 0}%
-                  </strong>
-                </span>
               </div>
             </div>
           </div>
@@ -358,25 +350,7 @@ export const AptitudeArena: React.FC<AptitudeArenaProps> = ({ onScoreUpdate }) =
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                  <span
-                    className={`text-xs font-semibold px-3 py-1 rounded-lg border ${
-                      selectedOption === currentQuestion.correctIndex &&
-                      (totalAttempted > 0
-                        ? Math.round((totalCorrect / totalAttempted) * 100)
-                        : 0) >= 60
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                        : 'bg-amber-50 border-amber-200 text-amber-800'
-                    }`}
-                  >
-                    {selectedOption === currentQuestion.correctIndex &&
-                    (totalAttempted > 0
-                      ? Math.round((totalCorrect / totalAttempted) * 100)
-                      : 0) >= 60
-                      ? 'Accurate answer (60%+ accuracy) · Streak eligible'
-                      : '60%+ accuracy required to earn daily streak'}
-                  </span>
-
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
                   <button
                     onClick={handleGenerateNext}
                     className="flex items-center gap-2 px-6 py-2.5 bg-[#18181B] hover:bg-black text-white font-medium rounded-xl text-xs transition shadow-sm active:scale-95"
@@ -509,10 +483,10 @@ export const AptitudeArena: React.FC<AptitudeArenaProps> = ({ onScoreUpdate }) =
               <Award className="w-12 h-12 text-[#D4AF37] mx-auto" />
               <h3 className="text-2xl font-bold text-gray-900">Assessment Result</h3>
               <div className="text-3xl font-extrabold text-gray-900 font-mono">
-                {mockCorrectCount} / {mockQuestions.length} ({mockAccuracy}%)
+                {mockCorrectCount} / {mockQuestions.length}
               </div>
               <p className="text-xs text-gray-500">
-                {mockAccuracy >= 70
+                {mockQuestions.length > 0 && mockCorrectCount / mockQuestions.length >= 0.7
                   ? 'Great performance! You are well prepared for campus aptitude tests.'
                   : 'Keep practicing with the infinite question generator to boost your speed.'}
               </p>

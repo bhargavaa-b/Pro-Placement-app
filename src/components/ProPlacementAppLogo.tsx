@@ -92,7 +92,7 @@ export const ProPlacementAppLogo: React.FC<ProPlacementAppLogoProps> = React.mem
     }[size];
 
     return (
-      <div className={`inline-flex items-center gap-2 select-none ${className}`}>
+      <div className={`inline-flex items-center gap-2 select-none min-w-0 ${className}`}>
         <div
           className={`${dimensions} relative shrink-0 rounded-[22%] overflow-hidden bg-transparent`}
         >
@@ -386,11 +386,11 @@ export const ProPlacementAppLogo: React.FC<ProPlacementAppLogoProps> = React.mem
         </div>
 
         {showTextBeside && (
-          <div className="text-left">
-            <span className="font-bold text-sm sm:text-base text-[#0B2545] tracking-tight block leading-tight">
+          <div className="text-left min-w-0">
+            <span className="font-bold text-xs sm:text-base text-[#0B2545] tracking-tight block leading-tight whitespace-nowrap">
               Pro Placement
             </span>
-            <span className="block text-[9px] sm:text-[10px] font-semibold text-[#13315C] uppercase tracking-widest">
+            <span className="hidden xs:block sm:block text-[9px] sm:text-[10px] font-semibold text-[#13315C] uppercase tracking-widest whitespace-nowrap">
               3LLION Ventures
             </span>
           </div>

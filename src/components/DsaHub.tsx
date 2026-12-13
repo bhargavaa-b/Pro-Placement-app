@@ -455,7 +455,7 @@ export const DsaHub: React.FC<DsaHubProps> = ({
           <div className="bg-white border border-gray-200 rounded-2xl w-full max-w-5xl max-h-[92vh] flex flex-col shadow-xl overflow-hidden">
             {/* Modal Header */}
             <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-gray-200 bg-white gap-2">
-              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={handleCloseModal}
@@ -467,7 +467,7 @@ export const DsaHub: React.FC<DsaHubProps> = ({
                 <span className="px-2 py-0.5 bg-gray-100 text-gray-800 rounded-md font-mono text-xs font-bold shrink-0">
                   #{activeQuestion.number}
                 </span>
-                <h3 className="font-bold text-gray-900 text-sm sm:text-base truncate max-w-xs sm:max-w-lg">
+                <h3 className="font-bold text-gray-900 text-sm sm:text-base leading-snug break-words">
                   {activeQuestion.title}
                 </h3>
                 <span

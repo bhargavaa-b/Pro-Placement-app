@@ -7,7 +7,6 @@ import {
   LogOut,
   Code2,
   Brain,
-  Target,
 } from 'lucide-react';
 import { UserProfile } from '../types';
 import { sanitizeStrictText } from '../utils/securityVault';
@@ -186,7 +185,7 @@ export const ProfileManager: React.FC<ProfileManagerProps> = ({
           </div>
 
           {/* Progress Counters */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-gray-200">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-gray-200">
             <div className="bg-white border border-gray-200 rounded-xl p-3.5 flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-[#0B2545]">
                 <Code2 className="w-4 h-4" />
@@ -211,20 +210,6 @@ export const ProfileManager: React.FC<ProfileManagerProps> = ({
                 </div>
                 <div className="text-base font-bold text-gray-900 font-mono tabular-nums">
                   {currentProfile.solvedAptitudeIds.length}
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white border border-gray-200 rounded-xl p-3.5 flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-700">
-                <Target className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="text-[10px] text-gray-500 uppercase font-semibold">
-                  Practice Accuracy
-                </div>
-                <div className="text-base font-bold text-gray-900 font-mono tabular-nums">
-                  {currentProfile.avgMockAccuracy || 0}%
                 </div>
               </div>
             </div>

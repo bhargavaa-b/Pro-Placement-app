@@ -106,7 +106,7 @@ export const AboutProPlacementPage: React.FC<AboutProPlacementPageProps> = ({
   onOpenLegalModal,
 }) => {
   return (
-    <div className="relative min-h-screen pp-ambient-bg text-[#18181B] flex flex-col font-sans selection:bg-[#D4AF37] selection:text-white">
+    <div className="relative min-h-screen overflow-x-clip pp-ambient-bg text-[#18181B] flex flex-col font-sans selection:bg-[#D4AF37] selection:text-white">
       {/* Subtle architectural grid layer */}
       <div
         aria-hidden="true"
@@ -114,11 +114,11 @@ export const AboutProPlacementPage: React.FC<AboutProPlacementPageProps> = ({
       />
 
       {/* Top Navigation Bar — Clean 3-Zone Contract */}
-      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/90 px-4 sm:px-8 py-3.5">
-        <div className="max-w-6xl mx-auto flex items-center justify-between gap-8">
+      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/90 px-3 sm:px-8 py-3 sm:py-3.5">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-3 sm:gap-8">
           <a
             href="#top"
-            className="text-lg font-bold tracking-tight text-[#0B2545] whitespace-nowrap shrink-0"
+            className="text-base sm:text-lg font-bold tracking-tight text-[#0B2545] whitespace-nowrap shrink-0"
           >
             Pro Placement
           </a>
@@ -215,7 +215,7 @@ export const AboutProPlacementPage: React.FC<AboutProPlacementPageProps> = ({
           {/* 2. Candidate Login Banner (In Between Text and 3D Globe) */}
           <section
             aria-label="Candidate Login Banner"
-            className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#07162B] via-[#0F2F5E] to-[#1D4E89] border border-[#D4AF37]/35 px-6 py-4 sm:px-8 sm:py-5 text-white shadow-lg"
+            className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#07162B] via-[#0F2F5E] to-[#1D4E89] border border-[#D4AF37]/35 px-4 py-4 sm:px-8 sm:py-5 text-white shadow-lg"
           >
             <div
               aria-hidden="true"
@@ -223,10 +223,10 @@ export const AboutProPlacementPage: React.FC<AboutProPlacementPageProps> = ({
             />
 
             <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                 <ProPlacementAppLogo size="md" />
                 <h2
-                  className="text-lg sm:text-xl font-bold tracking-tight text-white"
+                  className="text-base sm:text-xl font-bold tracking-tight text-white leading-snug"
                   style={{ textWrap: 'balance' }}
                 >
                   Start developing your skills today
@@ -237,7 +237,7 @@ export const AboutProPlacementPage: React.FC<AboutProPlacementPageProps> = ({
                 type="button"
                 onClick={onProceedToLogin}
                 aria-label="Open Candidate Login"
-                className="px-6 py-3 rounded-xl bg-white hover:bg-slate-100 text-[#0B2545] font-bold text-sm inline-flex items-center justify-center gap-2.5 shadow-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="w-full md:w-auto px-6 py-3 rounded-xl bg-white hover:bg-slate-100 text-[#0B2545] font-bold text-sm inline-flex items-center justify-center gap-2.5 shadow-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <LogIn className="w-4 h-4" />
                 <span>Candidate Login</span>
@@ -383,7 +383,7 @@ export const AboutProPlacementPage: React.FC<AboutProPlacementPageProps> = ({
         {/* Section 2: Why Pro Placement? */}
         <section
           id="why-pro-placement"
-          className="scroll-mt-24 bg-white border border-slate-200/90 rounded-2xl p-8 sm:p-12 space-y-8"
+          className="scroll-mt-24 bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-12 space-y-8"
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
             <div className="lg:col-span-5 space-y-3">
@@ -447,7 +447,29 @@ export const AboutProPlacementPage: React.FC<AboutProPlacementPageProps> = ({
           </div>
 
           <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden">
-            <div className="overflow-x-auto">
+            {/* Mobile Stacked Comparison Cards (Zero horizontal scroll) */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {COMPARISON_ROWS.map((row) => (
+                <div key={row.dimension} className="p-4 space-y-2.5">
+                  <div className="text-sm font-bold text-[#0B2545]">
+                    {row.dimension}
+                  </div>
+                  <div className="flex items-start gap-2 text-xs text-slate-500">
+                    <Minus className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                    <span>
+                      <strong className="text-slate-600">Others:</strong> {row.others}
+                    </span>
+                  </div>
+                  <div className="flex items-start gap-2 text-xs text-slate-800 font-medium bg-sky-50/70 border border-sky-100 rounded-xl p-2.5">
+                    <Check className="w-4 h-4 text-[#0B2545] shrink-0 mt-0.5" />
+                    <span>{row.proPlacement}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-bold text-[#0B2545]">
@@ -485,7 +507,7 @@ export const AboutProPlacementPage: React.FC<AboutProPlacementPageProps> = ({
         {/* Section 4: A Project by 3LLION — Founded by Bhargava B */}
         <section
           id="about-3llion"
-          className="scroll-mt-24 bg-white border border-slate-200/90 rounded-2xl p-8 sm:p-12"
+          className="scroll-mt-24 bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-12"
         >
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
             <div className="md:col-span-5 flex flex-col items-center justify-center p-8 rounded-xl bg-slate-50/80 border border-slate-200/80">
