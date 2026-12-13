@@ -204,18 +204,18 @@ export const ContentsList: React.FC<ContentsListProps> = ({
           </div>
 
           {/* 3 Precise Metrics in Unified Glossy Blue Palette with Black Text */}
-          <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5 w-full md:w-auto shrink-0">
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5 w-full md:w-auto shrink-0 items-stretch">
             {/* Streak with Phone Alert trigger */}
             <button
               type="button"
               onClick={onOpenStreakModal || (() => onSelectTab('profile'))}
               title="Click to view 24h Streak & configure Phone Retention Notifications"
-              className="relative overflow-hidden bg-gradient-to-b from-[#F0F7FF] via-[#DBEAFE] to-[#BFDBFE] border border-[#93C5FD] hover:border-[#60A5FA] px-2.5 sm:px-3.5 py-2 rounded-xl text-left flex flex-col justify-between transition cursor-pointer shadow-[0_2px_8px_rgba(37,99,235,0.1),inset_0_1px_1px_rgba(255,255,255,0.9)] hover:shadow-[0_4px_14px_rgba(37,99,235,0.18),inset_0_1px_2px_rgba(255,255,255,0.95)] before:absolute before:inset-x-0 before:top-0 before:h-[45%] before:bg-gradient-to-b before:from-white/70 before:to-transparent before:pointer-events-none group"
+              className="relative overflow-hidden bg-gradient-to-b from-[#F0F7FF] via-[#DBEAFE] to-[#BFDBFE] border border-[#93C5FD] hover:border-[#60A5FA] px-2 sm:px-3.5 py-2 rounded-xl text-left flex flex-col justify-between transition cursor-pointer shadow-[0_2px_8px_rgba(37,99,235,0.1),inset_0_1px_1px_rgba(255,255,255,0.9)] hover:shadow-[0_4px_14px_rgba(37,99,235,0.18),inset_0_1px_2px_rgba(255,255,255,0.95)] before:absolute before:inset-x-0 before:top-0 before:h-[45%] before:bg-gradient-to-b before:from-white/70 before:to-transparent before:pointer-events-none group min-w-0"
             >
-              <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] text-black uppercase font-bold tracking-wider relative z-10">
-                <div className="flex items-center gap-1">
+              <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] text-black uppercase font-bold tracking-normal sm:tracking-wider relative z-10">
+                <div className="flex items-center gap-1 min-w-0">
                   <Flame className="w-3 h-3 text-pink-600 fill-pink-400 shrink-0" />
-                  <span>Streak</span>
+                  <span className="truncate">Streak</span>
                 </div>
                 <Bell className="w-2.5 h-2.5 text-blue-700 opacity-70 group-hover:opacity-100 shrink-0" />
               </div>
@@ -228,9 +228,9 @@ export const ContentsList: React.FC<ContentsListProps> = ({
             <button
               type="button"
               onClick={() => onSelectTab('dsa')}
-              className="relative overflow-hidden bg-gradient-to-b from-[#F0F7FF] via-[#DBEAFE] to-[#BFDBFE] border border-[#93C5FD] hover:border-[#60A5FA] px-2.5 sm:px-3.5 py-2 rounded-xl text-left flex flex-col justify-between transition cursor-pointer shadow-[0_2px_8px_rgba(37,99,235,0.1),inset_0_1px_1px_rgba(255,255,255,0.9)] hover:shadow-[0_4px_14px_rgba(37,99,235,0.18),inset_0_1px_2px_rgba(255,255,255,0.95)] before:absolute before:inset-x-0 before:top-0 before:h-[45%] before:bg-gradient-to-b before:from-white/70 before:to-transparent before:pointer-events-none group"
+              className="relative overflow-hidden bg-gradient-to-b from-[#F0F7FF] via-[#DBEAFE] to-[#BFDBFE] border border-[#93C5FD] hover:border-[#60A5FA] px-2 sm:px-3.5 py-2 rounded-xl text-left flex flex-col justify-between transition cursor-pointer shadow-[0_2px_8px_rgba(37,99,235,0.1),inset_0_1px_1px_rgba(255,255,255,0.9)] hover:shadow-[0_4px_14px_rgba(37,99,235,0.18),inset_0_1px_2px_rgba(255,255,255,0.95)] before:absolute before:inset-x-0 before:top-0 before:h-[45%] before:bg-gradient-to-b before:from-white/70 before:to-transparent before:pointer-events-none group min-w-0"
             >
-              <div className="flex items-center gap-1 text-[9px] sm:text-[10px] text-black uppercase font-bold tracking-wider relative z-10">
+              <div className="flex items-center gap-1 text-[9px] sm:text-[10px] text-black uppercase font-bold tracking-normal sm:tracking-wider relative z-10 min-w-0">
                 <Code2 className="w-3 h-3 text-blue-600 shrink-0" />
                 <span className="leading-tight">DSA Solved</span>
               </div>
@@ -243,11 +243,11 @@ export const ContentsList: React.FC<ContentsListProps> = ({
             <button
               type="button"
               onClick={() => onSelectTab('aptitude')}
-              className="relative overflow-hidden bg-gradient-to-b from-[#F0F7FF] via-[#DBEAFE] to-[#BFDBFE] border border-[#93C5FD] hover:border-[#60A5FA] px-2.5 sm:px-3.5 py-2 rounded-xl text-left flex flex-col justify-between transition cursor-pointer shadow-[0_2px_8px_rgba(37,99,235,0.1),inset_0_1px_1px_rgba(255,255,255,0.9)] hover:shadow-[0_4px_14px_rgba(37,99,235,0.18),inset_0_1px_2px_rgba(255,255,255,0.95)] before:absolute before:inset-x-0 before:top-0 before:h-[45%] before:bg-gradient-to-b before:from-white/70 before:to-transparent before:pointer-events-none group"
+              className="relative overflow-hidden bg-gradient-to-b from-[#F0F7FF] via-[#DBEAFE] to-[#BFDBFE] border border-[#93C5FD] hover:border-[#60A5FA] px-2 sm:px-3.5 py-2 rounded-xl text-left flex flex-col justify-between transition cursor-pointer shadow-[0_2px_8px_rgba(37,99,235,0.1),inset_0_1px_1px_rgba(255,255,255,0.9)] hover:shadow-[0_4px_14px_rgba(37,99,235,0.18),inset_0_1px_2px_rgba(255,255,255,0.95)] before:absolute before:inset-x-0 before:top-0 before:h-[45%] before:bg-gradient-to-b before:from-white/70 before:to-transparent before:pointer-events-none group min-w-0"
             >
-              <div className="flex items-center gap-1 text-[9px] sm:text-[10px] text-black uppercase font-bold tracking-wider relative z-10">
+              <div className="flex items-center gap-1 text-[9px] sm:text-[10px] text-black uppercase font-bold tracking-normal sm:tracking-wider relative z-10 min-w-0">
                 <Brain className="w-3 h-3 text-blue-600 shrink-0" />
-                <span className="leading-tight">Aptitude Done</span>
+                <span className="leading-tight">Aptitude</span>
               </div>
               <span className="text-sm sm:text-base font-extrabold text-black font-mono tabular-nums block mt-0.5 group-hover:text-black transition relative z-10">
                 {solvedAptCount}

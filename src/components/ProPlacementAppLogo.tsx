@@ -387,10 +387,10 @@ export const ProPlacementAppLogo: React.FC<ProPlacementAppLogoProps> = React.mem
 
         {showTextBeside && (
           <div className="text-left min-w-0">
-            <span className="font-bold text-xs sm:text-base text-[#0B2545] tracking-tight block leading-tight whitespace-nowrap">
+            <span className="font-bold text-xs sm:text-base text-[#0B2545] tracking-tight block leading-tight truncate">
               Pro Placement
             </span>
-            <span className="hidden xs:block sm:block text-[9px] sm:text-[10px] font-semibold text-[#13315C] uppercase tracking-widest whitespace-nowrap">
+            <span className="hidden sm:block text-[10px] font-semibold text-[#13315C] uppercase tracking-widest whitespace-nowrap">
               3LLION Ventures
             </span>
           </div>

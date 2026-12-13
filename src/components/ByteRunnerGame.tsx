@@ -667,28 +667,29 @@ export const ByteRunnerGame: React.FC<ByteRunnerProps> = ({
       {/* ------------------------------------------------------------- */}
       {/* Top Header Bar: Clean White Luxury Bar */}
       {/* ------------------------------------------------------------- */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-stone-200/80 px-4 sm:px-6 py-3 transition-all shadow-xs">
-        <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-stone-200/80 px-2.5 sm:px-6 py-2.5 sm:py-3 transition-all shadow-xs">
+        <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-3">
           {/* Left: Return & Clean Title */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               onClick={onExit}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-stone-700 hover:text-stone-900 bg-stone-100 hover:bg-stone-200 border border-stone-200 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+              className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-stone-700 hover:text-stone-900 bg-stone-100 hover:bg-stone-200 border border-stone-200 text-xs sm:text-sm font-medium transition-colors cursor-pointer shrink-0 whitespace-nowrap"
               title="Return to Course Syllabus"
               aria-label="Go to Syllabus"
             >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Go to Syllabus</span>
+              <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <span className="sm:hidden">Back</span>
+              <span className="hidden sm:inline">Go to Syllabus</span>
             </button>
-            <h1 className="font-serif text-lg sm:text-xl font-bold tracking-tight text-stone-900">
+            <h1 className="font-serif text-base sm:text-xl font-bold tracking-tight text-stone-900 truncate">
               Byte Runner
             </h1>
           </div>
 
           {/* Right: Stats & Action Buttons */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             {/* Live Timer Pill */}
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-100 border border-stone-200 text-stone-700 font-mono text-xs sm:text-sm font-semibold">
+            <div className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl bg-stone-100 border border-stone-200 text-stone-700 font-mono text-xs sm:text-sm font-semibold">
               <Clock className="w-3.5 h-3.5 text-stone-400" />
               <span>{formatTime(timerSeconds)}</span>
             </div>
@@ -696,17 +697,17 @@ export const ByteRunnerGame: React.FC<ByteRunnerProps> = ({
             {/* Instant New Puzzle Generator Button */}
             <button
               onClick={() => handleGenerateFresh()}
-              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-blue-700 bg-blue-50/90 hover:bg-blue-100 border border-blue-200/90 shadow-2xs transition-all cursor-pointer"
+              className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-blue-700 bg-blue-50/90 hover:bg-blue-100 border border-blue-200/90 shadow-2xs transition-all cursor-pointer whitespace-nowrap"
               title="Generate a brand new puzzle"
             >
               <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-              <span>New Puzzle</span>
+              <span>New<span className="hidden sm:inline"> Puzzle</span></span>
             </button>
 
             {/* Sound Toggle */}
             <button
               onClick={toggleSound}
-              className="p-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-100 border border-stone-200 transition-colors cursor-pointer"
+              className="p-1.5 sm:p-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-100 border border-stone-200 transition-colors cursor-pointer"
               title={soundOn ? 'Mute Sound' : 'Enable Sound'}
               aria-label="Toggle Sound"
             >
@@ -716,7 +717,7 @@ export const ByteRunnerGame: React.FC<ByteRunnerProps> = ({
             {/* How to Play Help */}
             <button
               onClick={() => setIsHelpOpen(true)}
-              className="p-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-100 border border-stone-200 transition-colors cursor-pointer"
+              className="p-1.5 sm:p-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-100 border border-stone-200 transition-colors cursor-pointer"
               title="How to Play"
               aria-label="Rules"
             >

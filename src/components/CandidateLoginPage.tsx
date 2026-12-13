@@ -339,7 +339,7 @@ export const CandidateLoginPage: React.FC<CandidateLoginPageProps> = ({
   };
 
   return (
-    <div className="relative min-h-screen pp-ambient-bg text-[#18181B] flex flex-col justify-between p-4 sm:p-8 font-sans overflow-hidden">
+    <div className="relative min-h-screen pp-ambient-bg text-[#18181B] flex flex-col justify-between p-3.5 sm:p-8 font-sans overflow-x-clip">
       {/* Architectural Background Layer */}
       <div
         aria-hidden="true"
@@ -353,7 +353,7 @@ export const CandidateLoginPage: React.FC<CandidateLoginPageProps> = ({
 
       {/* Top Brand Header */}
       <header className="relative z-10 max-w-4xl w-full mx-auto flex items-center justify-between gap-4 py-3 border-b border-slate-200/80">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           {onBackToAbout && (
             <button
               type="button"
@@ -370,8 +370,8 @@ export const CandidateLoginPage: React.FC<CandidateLoginPageProps> = ({
       </header>
 
       {/* Main Login Card */}
-      <div className="relative z-10 max-w-lg w-full mx-auto my-auto py-8 space-y-4">
-        <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl p-6 sm:p-8 shadow-md">
+      <div className="relative z-10 max-w-lg w-full mx-auto my-auto py-5 sm:py-8 space-y-4">
+        <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl p-5 sm:p-8 shadow-md">
           <div className="border-b border-slate-100 pb-4 mb-6">
             <div className="flex justify-center mb-3">
               <ProPlacementAppLogo size="lg" />

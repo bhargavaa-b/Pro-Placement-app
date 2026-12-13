@@ -1545,7 +1545,7 @@ export default function App() {
           </div>
 
           {/* Desktop Nav Links */}
-          <nav className="hidden xl:flex items-center gap-1">
+          <nav className="hidden xl:flex items-center gap-0.5 2xl:gap-1 min-w-0">
             {NAV_ITEMS.map((item) => {
               const isActive = activeTab === item.id;
               const Icon = item.icon;
@@ -1553,7 +1553,7 @@ export default function App() {
                 <button
                   key={item.id}
                   onClick={() => handleTabChange(item.id)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-2 2xl:px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition cursor-pointer shrink-0 ${
                     isActive
                       ? 'bg-slate-100 text-slate-900 font-bold border border-slate-200 shadow-2xs'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -1564,7 +1564,8 @@ export default function App() {
                       isActive ? item.colorClass : 'text-slate-400 group-hover:text-slate-600'
                     }`}
                   />
-                  <span>{item.label}</span>
+                  <span className="2xl:hidden">{item.shortLabel}</span>
+                  <span className="hidden 2xl:inline">{item.label}</span>
                 </button>
               );
             })}

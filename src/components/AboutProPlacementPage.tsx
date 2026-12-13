@@ -184,9 +184,9 @@ export const AboutProPlacementPage: React.FC<AboutProPlacementPageProps> = ({
               </div>
 
               <h1
-                className="font-bold tracking-tight text-[#0B2545] leading-[1.08] max-w-2xl"
+                className="font-bold tracking-tight text-[#0B2545] leading-[1.1] max-w-2xl"
                 style={{
-                  fontSize: 'clamp(2.1rem, 3.6vw, 3.25rem)',
+                  fontSize: 'clamp(1.65rem, 3.4vw, 3.25rem)',
                   textWrap: 'balance',
                 }}
               >
@@ -248,13 +248,13 @@ export const AboutProPlacementPage: React.FC<AboutProPlacementPageProps> = ({
 
           {/* 3. High-Graphics 3D Technical Globe Showcase */}
           <section aria-label="Technical 3D Network Globe">
-            <div className="relative w-full h-[380px] sm:h-[420px] lg:h-[440px] rounded-2xl overflow-hidden border border-[#D4AF37]/30 bg-gradient-to-br from-[#020817] via-[#071D3D] to-[#123A70] shadow-2xl">
+            <div className="relative w-full h-[350px] sm:h-[420px] lg:h-[440px] rounded-2xl overflow-hidden border border-[#D4AF37]/30 bg-gradient-to-br from-[#020817] via-[#071D3D] to-[#123A70] shadow-2xl">
               <NetworkingGlobe3D className="w-full h-full" />
 
               {/* Fixed Center Full-Circle Transparent Glass-Polymorphic 3LLION Medallion */}
-              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4">
+              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4 pb-16 sm:pb-4">
                 <div className="relative rounded-full p-[1.5px] bg-gradient-to-br from-white/75 via-[#38BDF8]/55 to-[#D4AF37]/65 shadow-[0_16px_48px_rgba(3,8,20,0.75)]">
-                  <div className="relative flex items-center justify-center w-44 h-44 sm:w-52 sm:h-52 p-4 sm:p-5 overflow-hidden rounded-full bg-gradient-to-br from-white/55 via-sky-100/40 to-white/25 border border-white/50 shadow-[inset_0_2px_4px_rgba(255,255,255,0.88),inset_0_-2px_6px_rgba(56,189,248,0.32)]">
+                  <div className="relative flex items-center justify-center w-36 h-36 sm:w-52 sm:h-52 p-3.5 sm:p-5 overflow-hidden rounded-full bg-gradient-to-br from-white/55 via-sky-100/40 to-white/25 border border-white/50 shadow-[inset_0_2px_4px_rgba(255,255,255,0.88),inset_0_-2px_6px_rgba(56,189,248,0.32)]">
                     {/* Polymorphic curved glass specular reflection */}
                     <div
                       aria-hidden="true"
@@ -353,7 +353,7 @@ export const AboutProPlacementPage: React.FC<AboutProPlacementPageProps> = ({
               return (
                 <div
                   key={cap.index}
-                  className="p-6 sm:p-8 flex flex-col sm:flex-row sm:items-start gap-5 sm:gap-7"
+                  className="p-4 sm:p-8 flex flex-col sm:flex-row sm:items-start gap-4 sm:gap-7"
                 >
                   <div className="flex items-center gap-4 shrink-0">
                     <span className="font-mono text-xs font-semibold text-slate-400 tabular-nums w-6">
@@ -509,8 +509,8 @@ export const AboutProPlacementPage: React.FC<AboutProPlacementPageProps> = ({
           id="about-3llion"
           className="scroll-mt-24 bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-12"
         >
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
-            <div className="md:col-span-5 flex flex-col items-center justify-center p-8 rounded-xl bg-slate-50/80 border border-slate-200/80">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 sm:gap-8 items-center">
+            <div className="md:col-span-5 flex flex-col items-center justify-center p-5 sm:p-8 rounded-xl bg-slate-50/80 border border-slate-200/80">
               <ThreeLlionLogo size="lg" />
             </div>
 
@@ -535,7 +535,7 @@ export const AboutProPlacementPage: React.FC<AboutProPlacementPageProps> = ({
         {/* Executive Closing Callout & Candidate Login Action */}
         <section
           aria-label="Proceed to Candidate Login"
-          className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#07162B] via-[#0F2F5E] to-[#1D4E89] border border-[#D4AF37]/30 px-6 py-12 sm:px-12 sm:py-14 text-center text-white shadow-lg"
+          className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#07162B] via-[#0F2F5E] to-[#1D4E89] border border-[#D4AF37]/30 px-5 py-10 sm:px-12 sm:py-14 text-center text-white shadow-lg"
         >
           <div
             aria-hidden="true"

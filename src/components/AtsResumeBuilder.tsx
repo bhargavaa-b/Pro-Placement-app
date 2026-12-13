@@ -572,12 +572,12 @@ export const AtsResumeBuilder: React.FC<AtsResumeBuilderProps> = () => {
 
       {/* Top Header & Overview */}
       <div className="border-b border-slate-100 pb-4 print:hidden flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
               Resume Builder
             </h2>
-            <span className="text-[11px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span className="text-[11px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
               Valid Across Globe
             </span>
           </div>
@@ -587,7 +587,7 @@ export const AtsResumeBuilder: React.FC<AtsResumeBuilderProps> = () => {
         </div>
 
         {/* Quick Sample Profile Buttons */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={handleLoadSample}
@@ -613,9 +613,9 @@ export const AtsResumeBuilder: React.FC<AtsResumeBuilderProps> = () => {
       {/* Real-Time Readiness Tracker & Action Bar */}
       <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 sm:p-4 space-y-3 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <div
-              className={`h-9 w-9 rounded-xl flex items-center justify-center font-bold text-xs ${
+              className={`h-9 w-9 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 ${
                 validation.isValid
                   ? 'bg-emerald-600 text-white shadow-xs'
                   : 'bg-amber-100 text-amber-800 border border-amber-300'
@@ -623,8 +623,8 @@ export const AtsResumeBuilder: React.FC<AtsResumeBuilderProps> = () => {
             >
               {validation.completionPercentage}%
             </div>
-            <div>
-              <div className="flex items-center gap-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 <span className="text-xs font-bold text-slate-900">
                   Resume Details Completion:
                 </span>
@@ -700,7 +700,7 @@ export const AtsResumeBuilder: React.FC<AtsResumeBuilderProps> = () => {
               <AlertTriangle className="w-5 h-5" />
             </div>
             <div className="flex-1 min-w-0">
-              <h3 className="text-sm font-extrabold text-rose-900 tracking-tight flex items-center gap-2">
+              <h3 className="text-sm font-extrabold text-rose-900 tracking-tight flex flex-wrap items-center gap-2">
                 <span>Incomplete Resume Warning: All Details Must Be Filled</span>
                 <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-rose-200 text-rose-800">
                   {validation.missingFields.length} Unfilled Fields
@@ -726,14 +726,14 @@ export const AtsResumeBuilder: React.FC<AtsResumeBuilderProps> = () => {
               </div>
 
               {/* Quick shortcut to auto-fill sample */}
-              <div className="mt-3 pt-2 border-t border-rose-200/80 flex items-center justify-between text-xs">
+              <div className="mt-3 pt-2 border-t border-rose-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                 <span className="text-rose-700">
                   Want to test immediately? Load a pre-filled global standard profile with one click:
                 </span>
                 <button
                   type="button"
                   onClick={handleLoadSample}
-                  className="font-bold text-rose-900 underline hover:text-rose-700 cursor-pointer ml-2"
+                  className="font-bold text-rose-900 underline hover:text-rose-700 cursor-pointer sm:ml-2 self-start sm:self-auto shrink-0"
                 >
                   Load Sample Data &rarr;
                 </button>
@@ -744,9 +744,9 @@ export const AtsResumeBuilder: React.FC<AtsResumeBuilderProps> = () => {
       )}
 
       {/* Main Split Workspace: Left = Form Inputs | Right = Spacious Global Standard Sheet */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-7 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 xl:gap-7 items-start">
         {/* Left 5 Columns: Ready-to-Enter User Input Fields */}
-        <div className="xl:col-span-5 space-y-5 max-h-[960px] overflow-y-auto pr-1 print:hidden">
+        <div className="xl:col-span-5 space-y-5 xl:max-h-[960px] xl:overflow-y-auto xl:pr-1 print:hidden">
           {/* 01. Candidate Identity & Contact Details */}
           <div className="bg-[#FAFAFA] border border-slate-200 rounded-xl p-4 space-y-3">
             <div className="flex items-center justify-between border-b border-slate-200 pb-2">
@@ -1742,12 +1742,12 @@ export const AtsResumeBuilder: React.FC<AtsResumeBuilderProps> = () => {
           {/* THE RESUME SHEET: Spacious, un-congested, world-class typography */}
           <div
             id="standard-ats-resume-sheet"
-            className={`bg-white border border-slate-300 rounded-xl shadow-md text-slate-900 transition-all ${
+            className={`bg-white border border-slate-300 rounded-xl shadow-md text-slate-900 transition-all break-words ${
               previewZoom === 'compact'
-                ? 'p-6 sm:p-8 text-xs'
+                ? 'p-4 sm:p-8 text-xs'
                 : previewZoom === 'large'
-                ? 'p-8 sm:p-12 text-sm'
-                : 'p-7 sm:p-10 text-xs'
+                ? 'p-5 sm:p-12 text-xs sm:text-sm'
+                : 'p-4 sm:p-10 text-xs'
             }`}
             style={{
               lineHeight: 1.6,

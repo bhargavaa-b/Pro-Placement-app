@@ -277,9 +277,9 @@ export const AptitudeArena: React.FC<AptitudeArenaProps> = ({ onScoreUpdate }) =
           </div>
 
           {/* Current Question Card */}
-          <div className="bg-[#FAFAFA] border border-gray-200 rounded-2xl p-6 space-y-5">
-            <div className="flex items-center justify-between border-b border-gray-200 pb-3">
-              <div className="flex items-center gap-2 text-xs">
+          <div className="bg-[#FAFAFA] border border-gray-200 rounded-2xl p-4 sm:p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 pb-3">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
                 <span className="px-2.5 py-0.5 bg-white border border-gray-200 rounded-md font-semibold text-gray-700">
                   {currentQuestion.pillar}
                 </span>
@@ -367,7 +367,7 @@ export const AptitudeArena: React.FC<AptitudeArenaProps> = ({ onScoreUpdate }) =
         /* Timed Mock Test Section */
         <div>
           {mockStatus === 'CONFIG' && (
-            <div className="bg-[#FAFAFA] border border-gray-200 rounded-2xl p-8 max-w-xl mx-auto text-center space-y-5">
+            <div className="bg-[#FAFAFA] border border-gray-200 rounded-2xl p-5 sm:p-8 max-w-xl mx-auto text-center space-y-5">
               <Clock className="w-12 h-12 text-[#D4AF37] mx-auto" />
               <div>
                 <h3 className="text-xl font-bold text-gray-900">Placement Mock Assessment</h3>
@@ -376,12 +376,12 @@ export const AptitudeArena: React.FC<AptitudeArenaProps> = ({ onScoreUpdate }) =
                 </p>
               </div>
 
-              <div className="flex items-center justify-center gap-3">
+              <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
                 {[5, 10, 20].map((count) => (
                   <button
                     key={count}
                     onClick={() => setMockQuestionCount(count)}
-                    className={`px-4 py-2 rounded-xl text-xs font-medium border transition ${
+                    className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-medium border transition ${
                       mockQuestionCount === count
                         ? 'bg-[#18181B] text-white border-transparent'
                         : 'bg-white border-gray-200 text-gray-700 hover:border-gray-300'
@@ -404,7 +404,7 @@ export const AptitudeArena: React.FC<AptitudeArenaProps> = ({ onScoreUpdate }) =
           {mockStatus === 'RUNNING' && mockQuestions.length > 0 && (
             <div className="space-y-6">
               {/* Timer Bar */}
-              <div className="flex items-center justify-between bg-[#FAFAFA] p-4 rounded-xl border border-gray-200">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 bg-[#FAFAFA] p-3.5 sm:p-4 rounded-xl border border-gray-200">
                 <div className="flex items-center gap-2 text-xs font-medium text-gray-700">
                   <Clock className="w-4 h-4 text-[#D4AF37]" />
                   <span>
@@ -418,14 +418,14 @@ export const AptitudeArena: React.FC<AptitudeArenaProps> = ({ onScoreUpdate }) =
 
                 <button
                   onClick={handleSubmitMockTest}
-                  className="px-4 py-1.5 bg-[#18181B] hover:bg-black text-white rounded-lg text-xs font-medium transition"
+                  className="px-4 py-1.5 bg-[#18181B] hover:bg-black text-white rounded-lg text-xs font-medium transition shrink-0"
                 >
                   Submit Assessment
                 </button>
               </div>
 
               {/* Active Mock Question */}
-              <div className="bg-[#FAFAFA] border border-gray-200 rounded-2xl p-6 space-y-4">
+              <div className="bg-[#FAFAFA] border border-gray-200 rounded-2xl p-4 sm:p-6 space-y-4">
                 <div className="text-xs text-gray-500">
                   Question {mockActiveIndex + 1} of {mockQuestions.length}
                 </div>
@@ -479,7 +479,7 @@ export const AptitudeArena: React.FC<AptitudeArenaProps> = ({ onScoreUpdate }) =
           )}
 
           {mockStatus === 'SUBMITTED' && (
-            <div className="bg-[#FAFAFA] border border-gray-200 rounded-2xl p-8 max-w-xl mx-auto text-center space-y-5">
+            <div className="bg-[#FAFAFA] border border-gray-200 rounded-2xl p-5 sm:p-8 max-w-xl mx-auto text-center space-y-5">
               <Award className="w-12 h-12 text-[#D4AF37] mx-auto" />
               <h3 className="text-2xl font-bold text-gray-900">Assessment Result</h3>
               <div className="text-3xl font-extrabold text-gray-900 font-mono">
