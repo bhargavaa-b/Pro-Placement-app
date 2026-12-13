@@ -1518,6 +1518,15 @@ export default function App() {
         <div className="absolute bottom-10 left-1/3 w-[32rem] h-[24rem] rounded-full bg-cyan-400/[0.12] blur-3xl" />
       </div>
 
+      {/* Click-outside backdrop for 3-lines navigation drawer/dropdown */}
+      {mobileMenuOpen && (
+        <div
+          aria-hidden="true"
+          onClick={() => setMobileMenuOpen(false)}
+          className="fixed inset-0 z-30 bg-slate-900/15 backdrop-blur-[1px]"
+        />
+      )}
+
       {/* Top Navigation - Classy Refined Header */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-2xs">
         <div className="max-w-7xl mx-auto px-2.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
@@ -1543,33 +1552,6 @@ export default function App() {
               <ProPlacementAppLogo size="sm" showTextBeside />
             </button>
           </div>
-
-          {/* Desktop Nav Links */}
-          <nav className="hidden xl:flex items-center gap-0.5 2xl:gap-1 min-w-0">
-            {NAV_ITEMS.map((item) => {
-              const isActive = activeTab === item.id;
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => handleTabChange(item.id)}
-                  className={`flex items-center gap-1.5 px-2 2xl:px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition cursor-pointer shrink-0 ${
-                    isActive
-                      ? 'bg-slate-100 text-slate-900 font-bold border border-slate-200 shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                  }`}
-                >
-                  <Icon
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      isActive ? item.colorClass : 'text-slate-400 group-hover:text-slate-600'
-                    }`}
-                  />
-                  <span className="2xl:hidden">{item.shortLabel}</span>
-                  <span className="hidden 2xl:inline">{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
 
           {/* Action Zone */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -1622,11 +1604,18 @@ export default function App() {
               <LogOut className="w-4 h-4" />
             </button>
 
-            {/* Mobile menu button */}
+            {/* 3-Lines Menu Button (All Screens: Mobile, Tablet & Laptop) */}
             <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              aria-label="Toggle menu"
-              className="xl:hidden p-2 text-slate-600 hover:text-slate-900 rounded-xl border border-slate-200 cursor-pointer"
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+              title="Navigation Menu"
+              className={`p-2 rounded-xl border transition cursor-pointer ${
+                mobileMenuOpen
+                  ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                  : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100 border-slate-200'
+              }`}
             >
               {mobileMenuOpen ? (
                 <X className="w-4 h-4" />
@@ -1637,40 +1626,46 @@ export default function App() {
           </div>
         </div>
 
-        {/* Mobile Full Dropdown */}
+        {/* Navigation Menu Drawer / Dropdown (Mobile & Laptop) */}
         {mobileMenuOpen && (
-          <div className="xl:hidden border-t border-slate-200 bg-white p-4 space-y-1 shadow-lg">
-            <div className="pb-2 mb-2 border-b border-slate-100 flex items-center justify-between text-xs">
-              <span className="text-slate-500">
-                Signed in as{' '}
-                <strong className="text-slate-900">{currentProfile.name}</strong>
-              </span>
-              <button
-                onClick={handleLogout}
-                className="text-xs text-red-600 hover:underline flex items-center gap-1 font-medium cursor-pointer"
-              >
-                <LogOut className="w-3 h-3" />
-                <span>Sign Out</span>
-              </button>
+          <div className="border-t border-slate-200 bg-white md:border-t-0 md:bg-transparent md:absolute md:inset-x-0 md:top-full md:pointer-events-none">
+            <div className="md:max-w-7xl md:mx-auto md:px-6 md:flex md:justify-end">
+              <div className="p-4 space-y-1 shadow-lg md:w-80 md:mt-2 md:bg-white md:border md:border-slate-200 md:rounded-2xl md:p-3.5 md:shadow-2xl md:pointer-events-auto max-h-[calc(100vh-4.5rem)] overflow-y-auto">
+                <div className="pb-2 mb-2 border-b border-slate-100 flex items-center justify-between text-xs px-1">
+                  <span className="text-slate-500 truncate pr-2">
+                    Signed in as{' '}
+                    <strong className="text-slate-900">{currentProfile.name}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="text-xs text-red-600 hover:underline flex items-center gap-1 font-medium cursor-pointer shrink-0"
+                  >
+                    <LogOut className="w-3 h-3" />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
+                {NAV_ITEMS.map((item) => {
+                  const isActive = activeTab === item.id;
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      type="button"
+                      key={item.id}
+                      onClick={() => handleTabChange(item.id)}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-left transition cursor-pointer ${
+                        isActive
+                          ? 'bg-slate-900 text-white font-bold shadow-2xs'
+                          : 'text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : item.colorClass}`} />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            {NAV_ITEMS.map((item) => {
-              const isActive = activeTab === item.id;
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => handleTabChange(item.id)}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-left transition cursor-pointer ${
-                    isActive
-                      ? 'bg-slate-900 text-white font-bold'
-                      : 'text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : item.colorClass}`} />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
           </div>
         )}
       </header>
