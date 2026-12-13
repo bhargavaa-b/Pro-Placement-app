@@ -11,6 +11,7 @@ import {
   Bot,
   AlertCircle,
 } from 'lucide-react';
+import { safeFetchJson } from '../utils/safeFetch';
 
 interface ChatMessage {
   id: string;
@@ -168,14 +169,39 @@ export const ProPlacementChatbot: React.FC<ProPlacementChatbotProps> = ({
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const scrollEndRef = useRef<HTMLDivElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const latestModelMsgRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    if (isOpen) {
-      scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-      setTimeout(() => inputRef.current?.focus(), 120);
-    }
+    if (!isOpen) return;
+
+    const rafId = requestAnimationFrame(() => {
+      const container = scrollContainerRef.current;
+      if (!container) return;
+
+      const lastMessage = messages[messages.length - 1];
+      if (!isLoading && lastMessage?.role === 'model' && latestModelMsgRef.current) {
+        const containerRect = container.getBoundingClientRect();
+        const msgRect = latestModelMsgRef.current.getBoundingClientRect();
+        const targetTop = Math.max(
+          0,
+          container.scrollTop + (msgRect.top - containerRect.top) - 12
+        );
+        container.scrollTo({ top: targetTop, behavior: 'smooth' });
+      } else {
+        container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+      }
+    });
+
+    const focusTimer = setTimeout(() => {
+      inputRef.current?.focus({ preventScroll: true });
+    }, 120);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      clearTimeout(focusTimer);
+    };
   }, [isOpen, messages, isLoading]);
 
   const sendQuestion = async (rawQuestion?: string) => {
@@ -201,29 +227,34 @@ export const ProPlacementChatbot: React.FC<ProPlacementChatbotProps> = ({
         .slice(-12)
         .map((m) => ({ role: m.role, text: m.text }));
 
-      const res = await fetch('/api/chatbot/ask', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: text,
-          history: historyPayload,
-          userContext: {
-            name: userName || '',
-            activeTab: activeTab || 'contents',
-          },
-        }),
-      });
+      const result = await safeFetchJson<{ reply?: string; error?: string }>(
+        '/api/chatbot/ask',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: text,
+            history: historyPayload,
+            userContext: {
+              name: userName || '',
+              activeTab: activeTab || 'contents',
+            },
+          }),
+          timeoutMs: 25000,
+          retries: 1,
+        }
+      );
 
-      const data = await res.json();
-      if (!res.ok || !data?.reply) {
+      if (!result.ok || !result.data?.reply) {
         setMessages((prev) => [
           ...prev,
           {
             id: `e_${Date.now()}`,
             role: 'model',
             text:
-              data?.error ||
-              'Unable to get an answer right now. Please try again.',
+              result.data?.error ||
+              result.error ||
+              'Unable to reach the assistant right now. Please try your question again.',
             isError: true,
           },
         ]);
@@ -235,7 +266,7 @@ export const ProPlacementChatbot: React.FC<ProPlacementChatbotProps> = ({
         {
           id: `m_${Date.now()}`,
           role: 'model',
-          text: String(data.reply),
+          text: String(result.data!.reply),
         },
       ]);
     } catch {
@@ -244,7 +275,7 @@ export const ProPlacementChatbot: React.FC<ProPlacementChatbotProps> = ({
         {
           id: `e_${Date.now()}`,
           role: 'model',
-          text: 'Network error contacting the assistant. Please check your connection and try again.',
+          text: 'Unable to reach the assistant right now. Please try your question again.',
           isError: true,
         },
       ]);
@@ -278,9 +309,6 @@ export const ProPlacementChatbot: React.FC<ProPlacementChatbotProps> = ({
                 <h3 className="text-sm font-bold leading-tight">
                   Pro Placement Assistant
                 </h3>
-                <p className="text-[11px] text-slate-300 leading-tight mt-0.5">
-                  Accurate Answers · DSA, Aptitude, CS &amp; App Help
-                </p>
               </div>
             </div>
 
@@ -307,7 +335,10 @@ export const ProPlacementChatbot: React.FC<ProPlacementChatbotProps> = ({
           </div>
 
           {/* Messages Scroll Area */}
-          <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-3 bg-slate-50/70">
+          <div
+            ref={scrollContainerRef}
+            className="relative flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-3 bg-slate-50/70"
+          >
             {messages.length === 0 ? (
               <div className="space-y-3 py-2">
                 <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-2xs space-y-1.5">
@@ -341,29 +372,34 @@ export const ProPlacementChatbot: React.FC<ProPlacementChatbotProps> = ({
                 </div>
               </div>
             ) : (
-              messages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className={`flex flex-col ${
-                    msg.role === 'user' ? 'items-end' : 'items-start'
-                  }`}
-                >
-                  {msg.role === 'user' ? (
-                    <div className="max-w-[85%] rounded-2xl rounded-br-sm px-3.5 py-2.5 bg-[#0B2545] text-white text-xs sm:text-[13px] leading-relaxed shadow-xs">
-                      {msg.text}
-                    </div>
-                  ) : msg.isError ? (
-                    <div className="max-w-[92%] rounded-2xl rounded-bl-sm px-3.5 py-2.5 bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2 shadow-2xs">
-                      <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                      <span>{msg.text}</span>
-                    </div>
-                  ) : (
-                    <div className="max-w-[94%] rounded-2xl rounded-bl-sm px-3.5 py-3 bg-white border border-slate-200 shadow-2xs">
-                      <SafeFormattedReply text={msg.text} />
-                    </div>
-                  )}
-                </div>
-              ))
+              messages.map((msg, idx) => {
+                const isLatestModel =
+                  idx === messages.length - 1 && msg.role === 'model';
+                return (
+                  <div
+                    key={msg.id}
+                    ref={isLatestModel ? latestModelMsgRef : undefined}
+                    className={`flex flex-col ${
+                      msg.role === 'user' ? 'items-end' : 'items-start'
+                    }`}
+                  >
+                    {msg.role === 'user' ? (
+                      <div className="max-w-[85%] rounded-2xl rounded-br-sm px-3.5 py-2.5 bg-gradient-to-br from-[#07162B] via-[#0B2545] to-[#1D4E89] text-white text-xs sm:text-[13px] leading-relaxed shadow-xs">
+                        {msg.text}
+                      </div>
+                    ) : msg.isError ? (
+                      <div className="max-w-[92%] rounded-2xl rounded-bl-sm px-3.5 py-2.5 bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2 shadow-2xs">
+                        <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                        <span>{msg.text}</span>
+                      </div>
+                    ) : (
+                      <div className="max-w-[94%] rounded-2xl rounded-bl-sm px-3.5 py-3 bg-white border border-slate-200 shadow-2xs">
+                        <SafeFormattedReply text={msg.text} />
+                      </div>
+                    )}
+                  </div>
+                );
+              })
             )}
 
             {isLoading && (
@@ -374,7 +410,6 @@ export const ProPlacementChatbot: React.FC<ProPlacementChatbotProps> = ({
                 </div>
               </div>
             )}
-            <div ref={scrollEndRef} />
           </div>
 
           {/* Input Bar */}
@@ -396,7 +431,7 @@ export const ProPlacementChatbot: React.FC<ProPlacementChatbotProps> = ({
               type="submit"
               disabled={!input.trim() || isLoading}
               aria-label="Send question"
-              className="p-2.5 rounded-xl bg-[#0B2545] hover:bg-[#13315C] text-white disabled:opacity-40 transition cursor-pointer shadow-xs shrink-0"
+              className="p-2.5 rounded-xl bg-gradient-to-r from-[#07162B] via-[#0B2545] to-[#1D4E89] hover:from-[#0B2545] hover:to-[#2563EB] text-white disabled:opacity-40 transition cursor-pointer shadow-xs shrink-0"
             >
               <Send className="w-4 h-4 text-[#D4AF37]" />
             </button>

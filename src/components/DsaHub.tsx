@@ -266,36 +266,14 @@ export const DsaHub: React.FC<DsaHubProps> = ({
                       <div className="font-semibold text-xs sm:text-sm text-gray-900 leading-snug break-words">
                         #{q.number}. {q.title}
                       </div>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-gray-500 mt-1">
-                        <span className="font-medium text-gray-700">{q.topic}</span>
-                        <span aria-hidden="true">·</span>
-                        <span
-                          className={`font-semibold ${
-                            q.difficulty === 'Easy'
-                              ? 'text-emerald-600'
-                              : q.difficulty === 'Medium'
-                              ? 'text-amber-600'
-                              : 'text-rose-600'
-                          }`}
-                        >
-                          {q.difficulty}
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono text-gray-700 font-semibold">
-                          {q.repetitionIndex}% Freq
-                        </span>
-                      </div>
                     </div>
                   </div>
                 </div>
 
                 <div
-                  className="flex items-center justify-between gap-2 pl-6 pt-1"
+                  className="flex items-center justify-end gap-2 pl-6 pt-1"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <div className="text-[11px] text-gray-400 font-mono truncate">
-                    {q.timeComplexity} · {q.spaceComplexity}
-                  </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
@@ -365,9 +343,6 @@ export const DsaHub: React.FC<DsaHubProps> = ({
                     <td className="py-3 px-4">
                       <div className="font-semibold text-gray-900 group-hover:text-[#B8860B] transition">
                         #{q.number}. {q.title}
-                      </div>
-                      <div className="text-[11px] text-gray-400 font-mono mt-0.5">
-                        Time: {q.timeComplexity} · Space: {q.spaceComplexity}
                       </div>
                     </td>
 
@@ -537,12 +512,6 @@ export const DsaHub: React.FC<DsaHubProps> = ({
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <div className="px-2.5 py-1 bg-amber-50 border border-amber-200 text-[#B8860B] rounded-lg font-semibold">
                     {activeQuestion.repetitionIndex}% Frequency
-                  </div>
-                  <div className="px-2.5 py-1 bg-gray-100 rounded-lg text-gray-700 font-mono">
-                    Time: {activeQuestion.timeComplexity}
-                  </div>
-                  <div className="px-2.5 py-1 bg-gray-100 rounded-lg text-gray-700 font-mono">
-                    Space: {activeQuestion.spaceComplexity}
                   </div>
                 </div>
 

@@ -1,23 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   User,
   Mail,
   GraduationCap,
   Calendar,
   ArrowRight,
-  Users,
-  Trash2,
-  Flame,
-  Code2,
   ArrowLeft,
+  AlertCircle,
 } from 'lucide-react';
 import { UserProfile } from '../types';
 import { ProPlacementAppLogo } from './ProPlacementAppLogo';
 import {
   saveSecureProfile,
   sanitizeStrictText,
-  loadAllSavedProfiles,
-  removeSavedProfile,
 } from '../utils/securityVault';
 import {
   loadCandidateFromFirestore,
@@ -32,6 +27,7 @@ import {
   syncCandidateToSupabase,
 } from '../lib/supabase';
 import { LegalModalType } from './LegalModals';
+import { safeFetchJson } from '../utils/safeFetch';
 
 export interface WelcomeEmailStatus {
   sent: boolean;
@@ -76,17 +72,19 @@ export const CandidateLoginPage: React.FC<CandidateLoginPageProps> = ({
   const [formConsent, setFormConsent] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [savedProfiles, setSavedProfiles] = useState<UserProfile[]>([]);
 
-  useEffect(() => {
-    setSavedProfiles(loadAllSavedProfiles());
-  }, []);
+  const [missingFields, setMissingFields] = useState<string[]>([]);
 
   const finalizeCandidateSession = async (
     baseProfile: UserProfile,
     welcomeEmail?: WelcomeEmailStatus | null
   ) => {
     const todayStr = new Date().toISOString().split('T')[0];
+    const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+    const nowMs = Date.now();
+    const serverResetExpired =
+      baseProfile.streakDays === 0 && !baseProfile.lastStreakDate;
+
     let mergedProfile: UserProfile = {
       ...baseProfile,
       streakDays: Math.max(0, baseProfile.streakDays || 0),
@@ -98,21 +96,28 @@ export const CandidateLoginPage: React.FC<CandidateLoginPageProps> = ({
     // 1. Check Supabase for existing cloud profile
     const supaProfile = await loadCandidateFromSupabase(baseProfile.email);
     if (supaProfile) {
+      const supaUpdatedMs = supaProfile.lastActiveTimestamp || 0;
+      const supaStaleOver24h =
+        supaUpdatedMs > 0 && nowMs - supaUpdatedMs > TWENTY_FOUR_HOURS_MS;
+      const allowCloudStreak = !serverResetExpired && !supaStaleOver24h;
+
       mergedProfile = {
         ...mergedProfile,
         ...supaProfile,
         name: baseProfile.name || supaProfile.name || 'Candidate',
         university:
-          baseProfile.university &&
-          baseProfile.university !== 'Engineering Institution'
-            ? baseProfile.university
-            : supaProfile.university || 'Engineering Institution',
+          baseProfile.university || supaProfile.university || '',
         graduationYear:
           baseProfile.graduationYear || supaProfile.graduationYear || '',
-        streakDays: Math.max(
-          mergedProfile.streakDays || 0,
-          supaProfile.streakDays || 0
-        ),
+        streakDays: allowCloudStreak
+          ? Math.max(
+              mergedProfile.streakDays || 0,
+              supaProfile.streakDays || 0
+            )
+          : mergedProfile.streakDays || 0,
+        lastStreakDate: allowCloudStreak
+          ? mergedProfile.lastStreakDate || supaProfile.lastStreakDate || ''
+          : mergedProfile.lastStreakDate || '',
         streakShieldActive:
           mergedProfile.streakShieldActive ||
           Boolean(supaProfile.streakShieldActive),
@@ -147,20 +152,28 @@ export const CandidateLoginPage: React.FC<CandidateLoginPageProps> = ({
         baseProfile.email
       );
       if (firestoreProfile) {
+        const fsAllowStreak = !serverResetExpired;
         mergedProfile = {
           ...mergedProfile,
           ...firestoreProfile,
           email: baseProfile.email,
           name: baseProfile.name || firestoreProfile.name || 'Candidate',
+          university:
+            baseProfile.university ||
+            firestoreProfile.university ||
+            mergedProfile.university ||
+            '',
           graduationYear:
             baseProfile.graduationYear ||
             firestoreProfile.graduationYear ||
             mergedProfile.graduationYear ||
             '',
-          streakDays: Math.max(
-            mergedProfile.streakDays || 0,
-            firestoreProfile.streakDays || 0
-          ),
+          streakDays: fsAllowStreak
+            ? Math.max(
+                mergedProfile.streakDays || 0,
+                firestoreProfile.streakDays || 0
+              )
+            : mergedProfile.streakDays || 0,
           highGameScore: Math.max(
             mergedProfile.highGameScore || 0,
             firestoreProfile.highGameScore || 0
@@ -183,86 +196,17 @@ export const CandidateLoginPage: React.FC<CandidateLoginPageProps> = ({
       // Non-blocking
     }
 
-    // Save inside encrypted, tamper-evident multi-user security vault
+    // Save inside encrypted, tamper-evident security vault
     saveSecureProfile(mergedProfile);
 
-    await syncCandidateToSupabase(mergedProfile);
+    void syncCandidateToSupabase(mergedProfile).catch(() => {});
     try {
-      await syncCandidateToFirestore(mergedProfile);
+      void syncCandidateToFirestore(mergedProfile).catch(() => {});
     } catch {
       // Non-blocking
     }
 
     onLoginSuccess(mergedProfile, welcomeEmail);
-  };
-
-  const handleQuickProfileSelect = async (profile: UserProfile) => {
-    setIsLoading(true);
-    setErrorMsg('');
-    try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: profile.name,
-          email: profile.email,
-          university: profile.university,
-          graduationYear: profile.graduationYear,
-          sendWelcomeEmail: false,
-        }),
-      });
-      const data = await res.json();
-      if (data?.sessionToken) {
-        try {
-          sessionStorage.setItem('pp_session_token', data.sessionToken);
-        } catch {
-          // Ignore
-        }
-      }
-      const merged: UserProfile =
-        res.ok && data.user
-          ? {
-              ...profile,
-              ...data.user,
-              graduationYear:
-                profile.graduationYear || data.user.graduationYear || '',
-              streakDays: Math.max(
-                profile.streakDays || 0,
-                data.user.streakDays || 0
-              ),
-              highGameScore: Math.max(
-                profile.highGameScore || 0,
-                data.user.highGameScore || 0
-              ),
-              solvedDSAIds: Array.from(
-                new Set([
-                  ...(profile.solvedDSAIds || []),
-                  ...(data.user.solvedDSAIds || []),
-                ])
-              ),
-              solvedAptitudeIds: Array.from(
-                new Set([
-                  ...(profile.solvedAptitudeIds || []),
-                  ...(data.user.solvedAptitudeIds || []),
-                ])
-              ),
-            }
-          : profile;
-      await finalizeCandidateSession(merged);
-    } catch {
-      await finalizeCandidateSession(profile);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleRemoveSavedProfile = (
-    e: React.MouseEvent,
-    targetEmail: string
-  ) => {
-    e.stopPropagation();
-    const updated = removeSavedProfile(targetEmail);
-    setSavedProfiles(updated);
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -272,32 +216,35 @@ export const CandidateLoginPage: React.FC<CandidateLoginPageProps> = ({
       email.toLowerCase(),
       MAX_EMAIL_LENGTH
     );
-    const safeUni =
-      sanitizeStrictText(university, MAX_UNIVERSITY_LENGTH) ||
-      'Engineering Institution';
+    const safeUni = sanitizeStrictText(university, MAX_UNIVERSITY_LENGTH);
     const safeGradYear = sanitizeStrictText(
       graduationYear,
       MAX_GRAD_YEAR_LENGTH
     );
 
-    if (!safeName) {
-      setErrorMsg('Please enter your full name.');
-      return;
-    }
-    const emailPattern = /^[^\s@<>()[\]\\,;:\s"]+@(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}$/;
-    if (!safeEmail || !emailPattern.test(safeEmail)) {
-      setErrorMsg('Please enter a valid email ID.');
-      return;
-    }
-    if (!safeGradYear) {
-      setErrorMsg('Please enter or select your graduation year.');
-      return;
-    }
-    if (!formConsent) {
-      setErrorMsg('Please accept the consent checkbox to continue.');
+    const missing: string[] = [];
+    if (!safeName) missing.push('Full Name');
+    if (!safeEmail) missing.push('Email ID');
+    if (!safeUni) missing.push('College / University Name');
+    if (!safeGradYear) missing.push('Graduation Year');
+    if (!formConsent) missing.push('Cloud Sync Consent');
+
+    if (missing.length > 0) {
+      setMissingFields(missing);
+      setErrorMsg(
+        `Cannot proceed further — please fill in every row (${missing.join(', ')}).`
+      );
       return;
     }
 
+    const emailPattern = /^[^\s@<>()[\]\\,;:\s"]+@(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}$/;
+    if (!emailPattern.test(safeEmail)) {
+      setMissingFields(['Email ID']);
+      setErrorMsg('Please enter a valid Email ID before proceeding.');
+      return;
+    }
+
+    setMissingFields([]);
     setIsLoading(true);
     setErrorMsg('');
 
@@ -334,7 +281,12 @@ export const CandidateLoginPage: React.FC<CandidateLoginPageProps> = ({
     };
 
     try {
-      const res = await fetch('/api/auth/login', {
+      const result = await safeFetchJson<{
+        user?: Partial<UserProfile>;
+        sessionToken?: string;
+        welcomeEmail?: WelcomeEmailStatus | null;
+        error?: string;
+      }>('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -344,14 +296,20 @@ export const CandidateLoginPage: React.FC<CandidateLoginPageProps> = ({
           graduationYear: safeGradYear,
           sendWelcomeEmail: true,
         }),
+        timeoutMs: 12000,
+        retries: 1,
       });
 
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMsg(data?.error || 'Unable to sign in with these details.');
+      if (!result.ok && result.status >= 400 && result.status < 500) {
+        setErrorMsg(
+          result.data?.error ||
+            result.error ||
+            'Unable to sign in with these details.'
+        );
         setIsLoading(false);
         return;
       }
+      const data = result.data;
       if (data?.sessionToken) {
         try {
           sessionStorage.setItem('pp_session_token', data.sessionToken);
@@ -360,7 +318,7 @@ export const CandidateLoginPage: React.FC<CandidateLoginPageProps> = ({
         }
       }
       const candidateUser: UserProfile =
-        res.ok && data.user
+        result.ok && data?.user
           ? {
               ...baseProfile,
               ...data.user,
@@ -408,85 +366,11 @@ export const CandidateLoginPage: React.FC<CandidateLoginPageProps> = ({
           )}
           <ProPlacementAppLogo size="sm" showTextBeside />
         </div>
-        <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500 font-medium">
-          <Users className="w-3.5 h-3.5 text-[#0B2545]" />
-          <span>Multi-User Cloud Platform · 3LLION</span>
-        </div>
+        <div />
       </header>
 
       {/* Main Login Card */}
       <div className="relative z-10 max-w-lg w-full mx-auto my-auto py-8 space-y-4">
-        {/* Saved Multi-User Accounts Quick Switcher */}
-        {savedProfiles.length > 0 && (
-          <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Users className="w-4 h-4 text-[#B8860B]" />
-                <h2 className="text-xs font-bold uppercase tracking-wider text-[#0B2545]">
-                  Saved Candidate Accounts ({savedProfiles.length})
-                </h2>
-              </div>
-              <span className="text-[11px] text-slate-500">
-                1-Click Instant Switch
-              </span>
-            </div>
-
-            <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-              {savedProfiles.map((prof) => (
-                <div
-                  key={prof.email}
-                  onClick={() => !isLoading && handleQuickProfileSelect(prof)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      if (!isLoading) handleQuickProfileSelect(prof);
-                    }
-                  }}
-                  className="w-full flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[#FAFAFA] hover:bg-amber-50/50 border border-gray-200 hover:border-[#D4AF37] transition cursor-pointer group"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-[#0B2545] text-white font-bold text-xs flex items-center justify-center shrink-0">
-                      {prof.name.charAt(0).toUpperCase()}
-                    </div>
-                    <div className="min-w-0 text-left">
-                      <div className="text-xs font-bold text-gray-900 truncate">
-                        {prof.name}
-                      </div>
-                      <div className="text-[11px] text-gray-500 truncate">
-                        {prof.email}
-                        {prof.graduationYear
-                          ? ` · Batch ${prof.graduationYear}`
-                          : ''}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-[10px] font-mono font-bold text-amber-800">
-                      <Flame className="w-3 h-3 text-amber-600 fill-amber-500" />
-                      {prof.streakDays || 0}d
-                    </span>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-[10px] font-mono font-bold text-[#0B2545]">
-                      <Code2 className="w-3 h-3" />
-                      {prof.solvedDSAIds?.length || 0}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={(e) => handleRemoveSavedProfile(e, prof.email)}
-                      title="Remove account from this device"
-                      className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
         <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl p-6 sm:p-8 shadow-md">
           <div className="border-b border-slate-100 pb-4 mb-6">
             <div className="flex justify-center mb-3">
@@ -496,22 +380,22 @@ export const CandidateLoginPage: React.FC<CandidateLoginPageProps> = ({
               Engineering the future
             </p>
             <h1 className="text-xl sm:text-2xl font-bold text-[#0B2545] tracking-tight text-center">
-              {savedProfiles.length > 0
-                ? 'Sign In or Register Another Candidate'
-                : 'Candidate Sign In'}
+              Candidate Sign In
             </h1>
-            <p className="text-xs text-slate-500 mt-1 text-center">
-              Sign in with your candidate details to access the course syllabus and sync your learning progress across devices.
-            </p>
           </div>
 
           {errorMsg && (
-            <div className="p-3 mb-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
-              {errorMsg}
+            <div
+              role="alert"
+              aria-live="assertive"
+              className="p-3.5 mb-4 rounded-xl bg-red-50 border border-red-300 text-red-800 text-xs font-semibold flex items-start gap-2.5 shadow-2xs"
+            >
+              <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+              <span>{errorMsg}</span>
             </div>
           )}
 
-          <form onSubmit={handleLogin} className="space-y-4">
+          <form onSubmit={handleLogin} noValidate className="space-y-4">
             <div>
               <label
                 htmlFor="login-name"
@@ -527,9 +411,17 @@ export const CandidateLoginPage: React.FC<CandidateLoginPageProps> = ({
                   required
                   maxLength={MAX_NAME_LENGTH}
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    if (errorMsg) setErrorMsg('');
+                    setMissingFields((prev) => prev.filter((f) => f !== 'Full Name'));
+                  }}
                   placeholder="Enter your full name"
-                  className="w-full bg-white border border-gray-300 rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-[#D4AF37] focus:ring-1 focus:ring-[#D4AF37] transition"
+                  className={`w-full bg-white border rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-[#D4AF37] focus:ring-1 focus:ring-[#D4AF37] transition ${
+                    missingFields.includes('Full Name')
+                      ? 'border-red-500 ring-1 ring-red-400 bg-red-50/30'
+                      : 'border-gray-300'
+                  }`}
                 />
               </div>
             </div>
@@ -549,9 +441,17 @@ export const CandidateLoginPage: React.FC<CandidateLoginPageProps> = ({
                   required
                   maxLength={MAX_EMAIL_LENGTH}
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@college.edu"
-                  className="w-full bg-white border border-gray-300 rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-[#D4AF37] focus:ring-1 focus:ring-[#D4AF37] transition"
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (errorMsg) setErrorMsg('');
+                    setMissingFields((prev) => prev.filter((f) => f !== 'Email ID'));
+                  }}
+                  placeholder="***************@gmail.com"
+                  className={`w-full bg-white border rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-[#D4AF37] focus:ring-1 focus:ring-[#D4AF37] transition ${
+                    missingFields.includes('Email ID')
+                      ? 'border-red-500 ring-1 ring-red-400 bg-red-50/30'
+                      : 'border-gray-300'
+                  }`}
                 />
               </div>
             </div>
@@ -561,18 +461,29 @@ export const CandidateLoginPage: React.FC<CandidateLoginPageProps> = ({
                 htmlFor="login-uni"
                 className="block text-xs font-semibold text-gray-700 mb-1.5"
               >
-                College / University Name
+                College / University Name *
               </label>
               <div className="relative">
                 <GraduationCap className="w-4 h-4 text-gray-400 absolute left-3.5 top-3" />
                 <input
                   id="login-uni"
                   type="text"
+                  required
                   maxLength={MAX_UNIVERSITY_LENGTH}
                   value={university}
-                  onChange={(e) => setUniversity(e.target.value)}
+                  onChange={(e) => {
+                    setUniversity(e.target.value);
+                    if (errorMsg) setErrorMsg('');
+                    setMissingFields((prev) =>
+                      prev.filter((f) => f !== 'College / University Name')
+                    );
+                  }}
                   placeholder="Enter your college or university"
-                  className="w-full bg-white border border-gray-300 rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
+                  className={`w-full bg-white border rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition ${
+                    missingFields.includes('College / University Name')
+                      ? 'border-red-500 ring-1 ring-red-400 bg-red-50/30'
+                      : 'border-gray-300'
+                  }`}
                 />
               </div>
             </div>
@@ -592,9 +503,19 @@ export const CandidateLoginPage: React.FC<CandidateLoginPageProps> = ({
                   required
                   maxLength={MAX_GRAD_YEAR_LENGTH}
                   value={graduationYear}
-                  onChange={(e) => setGraduationYear(e.target.value)}
+                  onChange={(e) => {
+                    setGraduationYear(e.target.value);
+                    if (errorMsg) setErrorMsg('');
+                    setMissingFields((prev) =>
+                      prev.filter((f) => f !== 'Graduation Year')
+                    );
+                  }}
                   placeholder="Enter your graduation year (e.g. 2025, 2027, 2028)"
-                  className="w-full bg-white border border-gray-300 rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition font-mono"
+                  className={`w-full bg-white border rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition font-mono ${
+                    missingFields.includes('Graduation Year')
+                      ? 'border-red-500 ring-1 ring-red-400 bg-red-50/30'
+                      : 'border-gray-300'
+                  }`}
                 />
               </div>
               <div className="flex flex-wrap items-center gap-1.5 mt-2">
@@ -605,10 +526,16 @@ export const CandidateLoginPage: React.FC<CandidateLoginPageProps> = ({
                   <button
                     key={yr}
                     type="button"
-                    onClick={() => setGraduationYear(yr)}
+                    onClick={() => {
+                      setGraduationYear(yr);
+                      if (errorMsg) setErrorMsg('');
+                      setMissingFields((prev) =>
+                        prev.filter((f) => f !== 'Graduation Year')
+                      );
+                    }}
                     className={`px-2.5 py-1 rounded-lg text-xs font-mono font-medium transition ${
                       graduationYear === yr
-                        ? 'bg-[#0B2545] text-white font-semibold'
+                        ? 'bg-gradient-to-r from-[#07162B] via-[#0B2545] to-[#1D4E89] text-white font-semibold'
                         : 'bg-[#FAFAFA] text-gray-600 border border-gray-200 hover:border-gray-300'
                     }`}
                   >

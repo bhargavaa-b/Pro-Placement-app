@@ -92,6 +92,8 @@ export interface UserProfile {
   dailyTasksDate?: string;
   loginStartDate?: string;
   lastActiveTimestamp?: number;
+  streakResetAtMs?: number;
+  streakExpired?: boolean;
   streakShieldActive: boolean;
   highGameScore: number;
   solvedDSAIds: string[];

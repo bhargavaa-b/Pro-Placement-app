@@ -156,7 +156,7 @@ export const CurriculumRoadmap: React.FC<CurriculumRoadmapProps> = ({
                 }}
                 className={`w-full px-4 py-3 rounded-xl border text-left transition flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
                   isSelected
-                    ? 'bg-[#0B2545] border-[#0B2545] text-white'
+                    ? 'bg-gradient-to-r from-[#07162B] via-[#0B2545] to-[#1D4E89] border-[#1D4E89] text-white'
                     : 'bg-[#FAFAFA] border-gray-200 text-gray-800 hover:border-gray-300'
                 }`}
               >
@@ -382,7 +382,7 @@ export const CurriculumRoadmap: React.FC<CurriculumRoadmapProps> = ({
               <button
                 type="button"
                 onClick={onStartAptitude}
-                className="px-3 py-1.5 rounded-lg bg-[#0B2545] text-white font-bold shrink-0"
+                className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#07162B] via-[#0B2545] to-[#1D4E89] hover:from-[#0B2545] hover:to-[#2563EB] text-white font-bold shrink-0"
               >
                 Practice →
               </button>
@@ -402,7 +402,7 @@ export const CurriculumRoadmap: React.FC<CurriculumRoadmapProps> = ({
               <button
                 type="button"
                 onClick={onStartComm}
-                className="px-3 py-1.5 rounded-lg bg-[#0B2545] text-white font-bold shrink-0"
+                className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#07162B] via-[#0B2545] to-[#1D4E89] hover:from-[#0B2545] hover:to-[#2563EB] text-white font-bold shrink-0"
               >
                 Speak →
               </button>
@@ -430,7 +430,7 @@ export const CurriculumRoadmap: React.FC<CurriculumRoadmapProps> = ({
                 onClick={() => setActiveDayNumber(d.day)}
                 className={`w-full p-3 rounded-xl border transition cursor-pointer flex items-center justify-between gap-3 ${
                   isActive
-                    ? 'bg-[#0B2545] border-[#0B2545] text-white'
+                    ? 'bg-gradient-to-r from-[#07162B] via-[#0B2545] to-[#1D4E89] border-[#1D4E89] text-white'
                     : d.completed
                     ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
                     : 'bg-white border-gray-200 text-gray-800 hover:border-gray-300'

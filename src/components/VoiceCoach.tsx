@@ -10,14 +10,10 @@ import {
   Clock,
   UserCheck,
   Square,
-  Smartphone,
-  Lock,
-  Settings,
-  X,
-  HelpCircle,
   Send,
 } from 'lucide-react';
 import { VoiceAccent, AccentConfig } from '../types';
+import { safeFetchJson } from '../utils/safeFetch';
 
 export type VoiceGender = 'Male' | 'Female';
 
@@ -81,8 +77,8 @@ export const GLOBAL_ACCENTS: AccentConfig[] = [
 
 const DEFAULT_MODE_TITLE = '';
 const PAUSE_AUTO_SEND_MS = 2500; // Reliable 2.5s natural silence auto-send
-const VOICE_RMS_MIN_FLOOR = 0.018; // Baseline RMS noise gate (adaptively raised in noisy rooms)
-const VOICE_FREQ_MIN_FLOOR = 24; // Baseline human vocal-band energy gate
+const VOICE_RMS_MIN_FLOOR = 0.008; // Cross-device sensitive RMS gate (quiet phone/laptop mics)
+const VOICE_FREQ_MIN_FLOOR = 12; // Cross-device vocal-band energy gate
 
 interface CritiqueResult {
   rating: number;
@@ -198,7 +194,7 @@ const MALE_VOICE_HINTS = [
 ];
 
 export const VoiceCoach: React.FC<{
-  onSessionComplete?: () => void;
+  onSessionComplete?: (accuracyPct?: number) => void;
 }> = ({ onSessionComplete }) => {
   const [selectedAccent, setSelectedAccent] = useState<VoiceAccent>('Indian');
   const [voiceGender, setVoiceGender] = useState<VoiceGender>('Female');
@@ -215,9 +211,6 @@ export const VoiceCoach: React.FC<{
   const [voiceDetectedActive, setVoiceDetectedActive] = useState(false);
   const [livePreviewWords, setLivePreviewWords] = useState('');
   const [micPermissionError, setMicPermissionError] = useState<string | null>(null);
-  const [showMicGuideModal, setShowMicGuideModal] = useState(false);
-  const [micGuideTab, setMicGuideTab] = useState<'android' | 'ios'>('android');
-  const [testingMicState, setTestingMicState] = useState<'idle' | 'testing' | 'granted' | 'denied'>('idle');
 
   // Silence Auto-Send Countdown State
   const [silenceElapsedMs, setSilenceElapsedMs] = useState(0);
@@ -416,16 +409,16 @@ export const VoiceCoach: React.FC<{
           } else {
             const rmsGate = Math.max(
               VOICE_RMS_MIN_FLOOR,
-              Math.min(0.065, noiseFloorRmsRef.current * 2.5 + 0.006)
+              Math.min(0.055, noiseFloorRmsRef.current * 2.1 + 0.004)
             );
             const freqGate = Math.max(
               VOICE_FREQ_MIN_FLOOR,
-              Math.min(85, noiseFloorFreqRef.current * 1.85 + 8)
+              Math.min(75, noiseFloorFreqRef.current * 1.65 + 6)
             );
 
             const isAcousticVoiceNow =
               (rms >= rmsGate && avgVoiceFreq >= freqGate) ||
-              rms >= rmsGate * 1.45;
+              rms >= rmsGate * 1.4;
 
             if (isAcousticVoiceNow) {
               const rmsExcess = Math.max(0, rms - rmsGate);
@@ -785,15 +778,15 @@ export const VoiceCoach: React.FC<{
 
           const rmsGate = Math.max(
             VOICE_RMS_MIN_FLOOR,
-            Math.min(0.065, noiseFloorRmsRef.current * 2.5 + 0.006)
+            Math.min(0.055, noiseFloorRmsRef.current * 2.1 + 0.004)
           );
           const freqGate = Math.max(
             VOICE_FREQ_MIN_FLOOR,
-            Math.min(85, noiseFloorFreqRef.current * 1.85 + 8)
+            Math.min(75, noiseFloorFreqRef.current * 1.65 + 6)
           );
 
           isCurrentlySpeakingAcoustic =
-            (rms >= rmsGate && freqEnergy >= freqGate) || rms >= rmsGate * 1.45;
+            (rms >= rmsGate && freqEnergy >= freqGate) || rms >= rmsGate * 1.4;
         } catch {
           isCurrentlySpeakingAcoustic = false;
         }
@@ -803,9 +796,7 @@ export const VoiceCoach: React.FC<{
         voiceFrameCountRef.current += 1;
         acousticSpeechActiveRef.current = voiceFrameCountRef.current >= 2;
         if (acousticSpeechActiveRef.current) {
-          if (!recognitionRef.current || speechRecognitionFailedRef.current) {
-            hasRecordedVoiceRef.current = true;
-          }
+          hasRecordedVoiceRef.current = true;
           lastSpeechActivityRef.current = Date.now();
           setSilenceElapsedMs(0);
           setVoiceDetectedActive(true);
@@ -817,14 +808,14 @@ export const VoiceCoach: React.FC<{
         setVoiceDetectedActive(false);
       }
 
-      const usingFallbackRecorder =
-        (!recognitionRef.current || speechRecognitionFailedRef.current) &&
+      const usingAudioRecorderFallback =
+        !currentSpoken &&
         mediaRecorderRef.current?.state === 'recording' &&
         hasRecordedVoiceRef.current &&
         audioChunksRef.current.length > 0;
 
       const hasValidSpeechToSend =
-        currentSpoken.length > 0 || usingFallbackRecorder;
+        currentSpoken.length > 0 || usingAudioRecorderFallback;
 
       if (!hasValidSpeechToSend || lastSpeechActivityRef.current === 0) {
         setSilenceElapsedMs(0);
@@ -844,7 +835,7 @@ export const VoiceCoach: React.FC<{
         if (currentSpoken) {
           hasRecordedVoiceRef.current = false;
           submitSpokenText(currentSpoken, true);
-        } else if (usingFallbackRecorder) {
+        } else if (usingAudioRecorderFallback) {
           hasRecordedVoiceRef.current = false;
           stopAndTranscribeMediaRecorder(true);
         }
@@ -1115,13 +1106,15 @@ export const VoiceCoach: React.FC<{
       };
 
       const startedAt = Date.now();
-      const maxSafetyMs = Math.max(4500, Math.min(28000, spokenText.length * 110));
+      const maxSafetyMs = Math.max(5500, Math.min(35000, spokenText.length * 130));
+      let speechActuallyStarted = false;
 
       utterance.onstart = () => {
         if (userManuallyStoppedRef.current) {
           window.speechSynthesis.cancel();
           return;
         }
+        speechActuallyStarted = true;
         isSpeakingRef.current = true;
         setIsSpeaking(true);
       };
@@ -1138,18 +1131,25 @@ export const VoiceCoach: React.FC<{
 
       window.speechSynthesis.speak(utterance);
 
-      // Watchdog prevents isSpeakingRef / waveform from ever getting stuck if mobile browser omits onend
+      // Watchdog prevents waveform/mic from ever getting stuck if mobile browser omits onend,
+      // while waiting for TTS startup so coach never cuts itself off or listens to its own reply
       ttsWatchdogRef.current = setInterval(() => {
         if (userManuallyStoppedRef.current) {
           clearInterval(ttsWatchdogRef.current);
           ttsWatchdogRef.current = null;
           return;
         }
+        if (window.speechSynthesis.speaking) {
+          speechActuallyStarted = true;
+        }
         const elapsed = Date.now() - startedAt;
-        if (
-          elapsed > 600 &&
-          (!window.speechSynthesis.speaking || elapsed > maxSafetyMs)
-        ) {
+        const finishedAfterStart =
+          speechActuallyStarted &&
+          !window.speechSynthesis.speaking &&
+          !window.speechSynthesis.pending &&
+          elapsed > 400;
+        const failedToStart = !speechActuallyStarted && elapsed > 4000;
+        if (finishedAfterStart || failedToStart || elapsed > maxSafetyMs) {
           finishPlayback();
         }
       }, 250);
@@ -1233,17 +1233,21 @@ export const VoiceCoach: React.FC<{
         if (base64 && !userManuallyStoppedRef.current) {
           const controller = new AbortController();
           activeAbortControllerRef.current = controller;
-          const res = await fetch('/api/interview/transcribe', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ audioBase64: base64, mimeType }),
-            signal: controller.signal,
-          });
-          if (res.ok && !userManuallyStoppedRef.current) {
-            const data = await res.json();
+          const result = await safeFetchJson<{ transcript?: string }>(
+            '/api/interview/transcribe',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ audioBase64: base64, mimeType }),
+              signal: controller.signal,
+              timeoutMs: 22000,
+              retries: 1,
+            }
+          );
+          if (result.ok && result.data && !userManuallyStoppedRef.current) {
             const spoken =
-              typeof data?.transcript === 'string'
-                ? data.transcript.trim()
+              typeof result.data.transcript === 'string'
+                ? result.data.transcript.trim()
                 : '';
             if (spoken && !userManuallyStoppedRef.current) {
               finalTranscriptRef.current = spoken;
@@ -1256,6 +1260,11 @@ export const VoiceCoach: React.FC<{
               }
               return;
             }
+          }
+          if (!userManuallyStoppedRef.current) {
+            setMicPermissionError(
+              'Speech transcription could not detect clear words. Please speak clearly or type your question below.'
+            );
           }
         }
       } catch (err) {
@@ -1386,7 +1395,7 @@ export const VoiceCoach: React.FC<{
           audioContextRef.current = audioCtx;
         }
         if (audioCtx.state === 'suspended') {
-          audioCtx.resume().catch(() => {});
+          await audioCtx.resume().catch(() => {});
         }
         try {
           const source = audioCtx.createMediaStreamSource(stream);
@@ -1405,7 +1414,6 @@ export const VoiceCoach: React.FC<{
         } catch {}
       }
 
-      // Only start MediaRecorder if SpeechRecognition is not supported, preventing hardware mic contention
       if (enableMediaRecorder && typeof MediaRecorder !== 'undefined') {
         audioChunksRef.current = [];
         let mimeType = '';
@@ -1445,10 +1453,6 @@ export const VoiceCoach: React.FC<{
       return true;
     } catch (err: any) {
       console.warn('Microphone access note:', err);
-      const isDenied =
-        err?.name === 'NotAllowedError' ||
-        err?.name === 'PermissionDeniedError' ||
-        err?.name === 'SecurityError';
       const isNotFound =
         err?.name === 'NotFoundError' ||
         err?.name === 'DevicesNotFoundError';
@@ -1456,36 +1460,14 @@ export const VoiceCoach: React.FC<{
         err?.name === 'NotReadableError' ||
         err?.name === 'TrackStartError';
 
-      let msg = 'Could not access phone microphone. Please tap to allow mic permissions.';
-      if (isDenied) {
-        msg = 'Microphone permission blocked. Tap "Where to Turn On" below for visual step-by-step phone instructions, or allow Microphone in your browser address bar.';
-        setShowMicGuideModal(true);
-      } else if (isNotFound) {
-        msg = 'No microphone found on this device. Please connect an audio input.';
+      let msg = 'Allow mic permissions in Site Settings';
+      if (isNotFound) {
+        msg = 'No microphone found on this device. Please connect a microphone.';
       } else if (isBusy) {
-        msg = 'Microphone is currently held by another app or call. Please close other audio apps and try again.';
+        msg = 'Microphone is currently in use by another app. Close it and retry.';
       }
       setMicPermissionError(msg);
       return false;
-    }
-  };
-
-  const testMicPermissions = async () => {
-    setTestingMicState('testing');
-    try {
-      if (!navigator?.mediaDevices?.getUserMedia) {
-        throw new Error('Microphone API not supported on this browser context');
-      }
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.getTracks().forEach((t) => t.stop());
-      setTestingMicState('granted');
-      setMicPermissionError(null);
-      setTimeout(() => {
-        setShowMicGuideModal(false);
-        setTestingMicState('idle');
-      }, 1400);
-    } catch {
-      setTestingMicState('denied');
     }
   };
 
@@ -1651,9 +1633,7 @@ export const VoiceCoach: React.FC<{
             if (mediaStreamRef.current && e?.error !== 'not-allowed') {
               startFallbackRecorderOnStream();
             } else if (!mediaStreamRef.current) {
-              setMicPermissionError(
-                'Microphone permission was denied. Tap "Where to Turn On" or allow microphone access in your phone/browser.'
-              );
+              setMicPermissionError('Allow mic permissions in Site Settings');
             }
           }
         };
@@ -1689,25 +1669,32 @@ export const VoiceCoach: React.FC<{
 
     speechRecognitionFailedRef.current = false;
 
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+    const isMobileOrSafari =
+      /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua) ||
+      (/Safari/i.test(ua) && !/Chrome|Chromium|Edg/i.test(ua));
+
     const SpeechRecognitionCtor =
       (window as any).SpeechRecognition ||
       (window as any).webkitSpeechRecognition;
-    const speechRecSupported = Boolean(SpeechRecognitionCtor);
+    const useSpeechRec = Boolean(SpeechRecognitionCtor) && !isMobileOrSafari;
 
-    // 1. Start audio stream & visualizer analyser; only run MediaRecorder concurrently when Web Speech isn't supported
-    const audioStreamOk = await startAudioStreamAndRecorder(!speechRecSupported);
+    // 1. Always start audio stream + MediaRecorder backup so mobile/Safari/Firefox/Edge never suffer OS mic lock
+    const audioStreamOk = await startAudioStreamAndRecorder(true);
 
-    // 2. Start Web Speech API on top of granted microphone
+    // 2. Start Web Speech API on desktop Chromium browsers for instant live captions alongside MediaRecorder backup
     let speechRecOk = false;
-    if (speechRecSupported && (audioStreamOk || navigator.mediaDevices)) {
+    if (useSpeechRec && audioStreamOk) {
       speechRecOk = startSpeechRecognitionInstance();
-      if (!speechRecOk && audioStreamOk) {
+      if (!speechRecOk) {
         speechRecognitionFailedRef.current = true;
         startFallbackRecorderOnStream();
       }
+    } else if (!useSpeechRec) {
+      speechRecognitionFailedRef.current = true;
     }
 
-    // If both failed to get mic access, reset listening state so user is not stuck
+    // If audio access failed, reset listening state cleanly
     if (!audioStreamOk && !speechRecOk) {
       stopMicrophoneCapture();
     }
@@ -2018,13 +2005,20 @@ export const VoiceCoach: React.FC<{
     try {
       const controller = new AbortController();
       activeAbortControllerRef.current = controller;
-      const clientAbortTimer = setTimeout(() => {
-        try {
-          controller.abort();
-        } catch {}
-      }, 22000);
 
-      const res = await fetch('/api/interview/feedback', {
+      const result = await safeFetchJson<{
+        rating?: number;
+        fluencyScore?: number;
+        grammarScore?: number;
+        starMethodScore?: number;
+        spokenReply?: string;
+        sectionToImprove?: string;
+        fluencyCritique?: string;
+        grammarCritique?: string;
+        vocabularyCritique?: string;
+        refinedVersion?: string;
+        error?: string;
+      }>('/api/interview/feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2035,39 +2029,36 @@ export const VoiceCoach: React.FC<{
           dialogueHistory: updatedUserLog,
         }),
         signal: controller.signal,
+        timeoutMs: 28000,
+        retries: 1,
       });
 
-      clearTimeout(clientAbortTimer);
-
-      if (userManuallyStoppedRef.current) {
+      if (userManuallyStoppedRef.current || result.aborted) {
         return;
       }
 
-      const data = await res.json();
-      if (userManuallyStoppedRef.current) {
-        return;
-      }
-
+      const data = result.data;
       const localFallback = immediateLocalCritique;
 
-      if (!res.ok || !data || typeof data.spokenReply !== 'string' || data.spokenReply.trim().length < 2) {
-        const errorReply =
+      if (!result.ok || !data || typeof data.spokenReply !== 'string' || data.spokenReply.trim().length < 2) {
+        const fallbackReply =
           (typeof data?.error === 'string' && data.error) ||
-          'I could not reach the AI Voice Coach right now. Please try asking your question again.';
+          result.error ||
+          'Voice Coach is briefly busy right now. Please ask your question again in a moment.';
         const errCritique: CritiqueResult = {
           ...localFallback,
-          spokenReply: errorReply,
+          spokenReply: fallbackReply,
         };
         setCritique(errCritique);
         const errLog = [
           ...updatedUserLog,
-          { speaker: 'COACH' as const, text: errorReply },
+          { speaker: 'COACH' as const, text: fallbackReply },
         ];
         dialogueLogRef.current = errLog;
         setDialogueLog(errLog);
-        setCurrentCoachPrompt(errorReply);
+        setCurrentCoachPrompt(fallbackReply);
         if (!userManuallyStoppedRef.current) {
-          speakText(errorReply, wasListening);
+          speakText(fallbackReply, wasListening);
         }
         return;
       }
@@ -2110,13 +2101,18 @@ export const VoiceCoach: React.FC<{
         speakText(finalCritique.spokenReply, wasListening);
       }
 
-      if (onSessionComplete) onSessionComplete();
+      if (onSessionComplete) {
+        const sessionAccuracy = Math.round(
+          (finalCritique.fluencyScore + finalCritique.grammarScore) / 2
+        );
+        onSessionComplete(sessionAccuracy);
+      }
     } catch {
       if (userManuallyStoppedRef.current) {
         return;
       }
       const retryReply =
-        'Unable to reach the AI Voice Coach right now. Please check your connection and try asking again.';
+        'Voice Coach is briefly busy right now. Please try your question again in a moment.';
       const errCritique: CritiqueResult = {
         ...immediateLocalCritique,
         spokenReply: retryReply,
@@ -2499,29 +2495,16 @@ export const VoiceCoach: React.FC<{
               )}
             </div>
 
-            {/* Mobile / Phone Microphone Permission Alert & Recovery Banner */}
+            {/* Concise Site Settings Mic Permission Alert */}
             {micPermissionError && (
-              <div className="flex items-start justify-between gap-3 p-3.5 rounded-xl bg-amber-50/90 border border-amber-300 text-amber-900 text-xs sm:text-sm animate-in fade-in duration-200">
-                <div className="flex items-start gap-2.5">
-                  <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                  <div className="space-y-1">
-                    <p className="font-bold text-amber-950">
-                      Microphone Access Needed
-                    </p>
-                    <p className="text-amber-800 leading-relaxed text-xs">
-                      {micPermissionError}
-                    </p>
-                  </div>
+              <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-amber-50/90 border border-amber-300 text-amber-900 text-xs sm:text-sm animate-in fade-in duration-200">
+                <div className="flex items-center gap-2.5">
+                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                  <p className="font-semibold text-amber-950 text-xs">
+                    {micPermissionError}
+                  </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setShowMicGuideModal(true)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-xs cursor-pointer shadow-xs transition"
-                  >
-                    <HelpCircle className="w-3.5 h-3.5" />
-                    <span>Where to Turn On</span>
-                  </button>
+                <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => {
@@ -2544,7 +2527,7 @@ export const VoiceCoach: React.FC<{
               </div>
             )}
 
-            {/* Action Controls — Prominent Mic Button, Stop, Guide, and Reset */}
+            {/* Action Controls — Mic Button, Send Now, Stop, and Reset */}
             <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
               <div className="flex flex-wrap items-center gap-2.5">
                 <button
@@ -2588,17 +2571,6 @@ export const VoiceCoach: React.FC<{
                 >
                   <Square className="w-3.5 h-3.5 fill-current" />
                   <span>Stop</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShowMicGuideModal(true)}
-                  className="flex items-center gap-1.5 px-3.5 py-3.5 rounded-xl text-xs font-semibold bg-white hover:bg-stone-50 text-stone-700 border border-stone-200/90 transition shadow-2xs cursor-pointer"
-                  title="Where to turn on microphone on Android and iPhone"
-                >
-                  <Smartphone className="w-3.5 h-3.5 text-amber-600" />
-                  <span className="hidden sm:inline">Phone Mic Permissions</span>
-                  <span className="sm:hidden">Mic Guide</span>
                 </button>
               </div>
 
@@ -2844,222 +2816,6 @@ export const VoiceCoach: React.FC<{
           </div>
         </div>
       </div>
-
-      {/* Where to Turn On Microphone on Phone Modal */}
-      {showMicGuideModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3.5 sm:p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-gray-200 space-y-4 my-auto animate-in fade-in zoom-in-95 duration-200">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-              <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-sky-50 text-sky-600">
-                  <Smartphone className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base sm:text-lg font-bold text-gray-900">
-                    Where to Turn On Microphone
-                  </h3>
-                  <p className="text-xs text-gray-500">
-                    Step-by-step phone browser permission guide
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowMicGuideModal(false)}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Platform Selector Tabs */}
-            <div className="grid grid-cols-2 p-1 bg-gray-100 rounded-xl text-xs font-bold">
-              <button
-                type="button"
-                onClick={() => setMicGuideTab('android')}
-                className={`py-2 px-3 rounded-lg transition cursor-pointer ${
-                  micGuideTab === 'android'
-                    ? 'bg-white text-gray-900 shadow-xs'
-                    : 'text-gray-500 hover:text-gray-800'
-                }`}
-              >
-                🤖 Android (Chrome / Brave)
-              </button>
-              <button
-                type="button"
-                onClick={() => setMicGuideTab('ios')}
-                className={`py-2 px-3 rounded-lg transition cursor-pointer ${
-                  micGuideTab === 'ios'
-                    ? 'bg-white text-gray-900 shadow-xs'
-                    : 'text-gray-500 hover:text-gray-800'
-                }`}
-              >
-                🍏 iPhone / iPad (Safari)
-              </button>
-            </div>
-
-            {/* Tab 1: Android Instructions */}
-            {micGuideTab === 'android' && (
-              <div className="space-y-3 text-xs text-gray-700">
-                <div className="bg-sky-50 border border-sky-200 rounded-xl p-3 text-sky-900 font-medium">
-                  Follow these 3 quick steps in your phone's browser bar:
-                </div>
-
-                <div className="space-y-2.5">
-                  <div className="flex items-start gap-2.5 bg-gray-50 border border-gray-200 rounded-xl p-3">
-                    <span className="w-5 h-5 rounded-full bg-sky-600 text-white font-bold flex items-center justify-center text-[10px] shrink-0 mt-0.5">
-                      1
-                    </span>
-                    <div>
-                      <span className="font-bold text-gray-900 block">
-                        Tap the Tune / Lock icon in the address bar
-                      </span>
-                      <span className="text-gray-600">
-                        At the very top of your phone screen next to the web address, tap the <strong>Tune (sliders) icon 🎛️</strong> or <strong>Lock icon 🔒</strong>.
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-2.5 bg-gray-50 border border-gray-200 rounded-xl p-3">
-                    <span className="w-5 h-5 rounded-full bg-sky-600 text-white font-bold flex items-center justify-center text-[10px] shrink-0 mt-0.5">
-                      2
-                    </span>
-                    <div>
-                      <span className="font-bold text-gray-900 block">
-                        Tap &ldquo;Permissions&rdquo;
-                      </span>
-                      <span className="text-gray-600">
-                        Select <strong>Permissions</strong> (or <em>Site settings</em>). You will see Microphone listed as <em>Blocked</em>.
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-2.5 bg-gray-50 border border-gray-200 rounded-xl p-3">
-                    <span className="w-5 h-5 rounded-full bg-sky-600 text-white font-bold flex items-center justify-center text-[10px] shrink-0 mt-0.5">
-                      3
-                    </span>
-                    <div>
-                      <span className="font-bold text-gray-900 block">
-                        Switch Microphone to &ldquo;Allow&rdquo;
-                      </span>
-                      <span className="text-gray-600">
-                        Toggle the switch or tap <strong>Allow</strong>. Then return here and tap the button below.
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-[11px] text-amber-900">
-                    <strong>If still blocked in Android Settings:</strong> Open phone <em>Settings ➔ Apps ➔ Chrome ➔ Permissions ➔ Microphone ➔ Allow</em>.
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Tab 2: iPhone / Safari Instructions */}
-            {micGuideTab === 'ios' && (
-              <div className="space-y-3 text-xs text-gray-700">
-                <div className="bg-sky-50 border border-sky-200 rounded-xl p-3 text-sky-900 font-medium">
-                  Follow these 3 quick steps in Safari:
-                </div>
-
-                <div className="space-y-2.5">
-                  <div className="flex items-start gap-2.5 bg-gray-50 border border-gray-200 rounded-xl p-3">
-                    <span className="w-5 h-5 rounded-full bg-sky-600 text-white font-bold flex items-center justify-center text-[10px] shrink-0 mt-0.5">
-                      1
-                    </span>
-                    <div>
-                      <span className="font-bold text-gray-900 block">
-                        Tap the &lsquo;aA&rsquo; or Page Settings icon
-                      </span>
-                      <span className="text-gray-600">
-                        In Safari's bottom address bar, tap the <strong>aA</strong> button on the left of the URL.
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-2.5 bg-gray-50 border border-gray-200 rounded-xl p-3">
-                    <span className="w-5 h-5 rounded-full bg-sky-600 text-white font-bold flex items-center justify-center text-[10px] shrink-0 mt-0.5">
-                      2
-                    </span>
-                    <div>
-                      <span className="font-bold text-gray-900 block">
-                        Tap &ldquo;Website Settings&rdquo;
-                      </span>
-                      <span className="text-gray-600">
-                        Select <strong>Website Settings</strong> from the popup menu.
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-2.5 bg-gray-50 border border-gray-200 rounded-xl p-3">
-                    <span className="w-5 h-5 rounded-full bg-sky-600 text-white font-bold flex items-center justify-center text-[10px] shrink-0 mt-0.5">
-                      3
-                    </span>
-                    <div>
-                      <span className="font-bold text-gray-900 block">
-                        Change Microphone from &ldquo;Deny&rdquo; to &ldquo;Allow&rdquo;
-                      </span>
-                      <span className="text-gray-600">
-                        Set Microphone to <strong>Allow</strong> (or <em>Ask</em>).
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-[11px] text-amber-900">
-                    <strong>If blocked in iOS Settings:</strong> Open iPhone <em>Settings ➔ Safari ➔ Microphone ➔ Allow</em>, and ensure <em>Settings ➔ Privacy &amp; Security ➔ Microphone ➔ Safari is ON</em>.
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Interactive Live Microphone Test Action */}
-            <div className="pt-2 border-t border-gray-100 flex flex-col gap-2.5">
-              <button
-                type="button"
-                onClick={testMicPermissions}
-                disabled={testingMicState === 'testing'}
-                className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-md transition cursor-pointer disabled:opacity-60"
-              >
-                <Mic className="w-4 h-4" />
-                <span>
-                  {testingMicState === 'testing'
-                    ? 'Testing Microphone...'
-                    : testingMicState === 'granted'
-                    ? 'Microphone Granted! 🎉'
-                    : 'Test & Activate Microphone Now'}
-                </span>
-              </button>
-
-              {testingMicState === 'granted' && (
-                <div className="text-center text-xs text-emerald-700 font-semibold animate-in fade-in">
-                  ✅ Microphone permission is active and working! Closing guide...
-                </div>
-              )}
-
-              {testingMicState === 'denied' && (
-                <div className="text-center text-xs text-rose-700 font-semibold animate-in fade-in">
-                  ❌ Still blocked. Please follow the steps above in your browser bar, then try again.
-                </div>
-              )}
-
-              <div className="flex items-center justify-between pt-1">
-                <span className="text-[11px] text-gray-500">
-                  Tip: Once allowed in your browser bar, tap &quot;Test &amp; Activate&quot; above.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowMicGuideModal(false)}
-                  className="px-3.5 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold cursor-pointer"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

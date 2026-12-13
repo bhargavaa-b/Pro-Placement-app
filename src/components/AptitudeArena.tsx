@@ -16,8 +16,16 @@ import { AptitudeQuestion, AptitudePillar } from '../types';
 import { CORE_APTITUDE_QUESTIONS } from '../data/aptitudeData';
 import { generateProceduralAptitudeQuestion, generateMockTest } from '../utils/aptitudeGenerator';
 
+export interface AptitudeScoreResult {
+  isCorrect: boolean;
+  accuracyPct: number;
+  attempted: number;
+  correct: number;
+  isMock: boolean;
+}
+
 interface AptitudeArenaProps {
-  onScoreUpdate?: (score: number) => void;
+  onScoreUpdate?: (result: AptitudeScoreResult) => void;
 }
 
 export const AptitudeArena: React.FC<AptitudeArenaProps> = ({ onScoreUpdate }) => {
@@ -82,13 +90,26 @@ export const AptitudeArena: React.FC<AptitudeArenaProps> = ({ onScoreUpdate }) =
 
   const handleSelectOption = (idx: number) => {
     if (isAnswerSubmitted) return;
+    const isCorrect = idx === currentQuestion.correctIndex;
+    const nextAttempted = totalAttempted + 1;
+    const nextCorrect = totalCorrect + (isCorrect ? 1 : 0);
+    const nextAccuracyPct = Math.round((nextCorrect / nextAttempted) * 100);
+
     setSelectedOption(idx);
     setIsAnswerSubmitted(true);
-    setTotalAttempted((prev) => prev + 1);
-    if (idx === currentQuestion.correctIndex) {
-      setTotalCorrect((prev) => prev + 1);
+    setTotalAttempted(nextAttempted);
+    if (isCorrect) {
+      setTotalCorrect(nextCorrect);
     }
-    if (onScoreUpdate) onScoreUpdate(idx === currentQuestion.correctIndex ? 10 : 5);
+    if (onScoreUpdate) {
+      onScoreUpdate({
+        isCorrect,
+        accuracyPct: nextAccuracyPct,
+        attempted: nextAttempted,
+        correct: nextCorrect,
+        isMock: false,
+      });
+    }
   };
 
   const handleStartMockTest = () => {
@@ -128,7 +149,22 @@ export const AptitudeArena: React.FC<AptitudeArenaProps> = ({ onScoreUpdate }) =
 
   const handleSubmitMockTest = () => {
     setMockStatus('SUBMITTED');
-    if (onScoreUpdate) onScoreUpdate(10);
+    const correctCount = Object.entries(mockAnswers).filter(
+      ([qIdx, ans]) => mockQuestions[parseInt(qIdx, 10)]?.correctIndex === ans
+    ).length;
+    const accPct =
+      mockQuestions.length > 0
+        ? Math.round((correctCount / mockQuestions.length) * 100)
+        : 0;
+    if (onScoreUpdate) {
+      onScoreUpdate({
+        isCorrect: accPct >= 60,
+        accuracyPct: accPct,
+        attempted: mockQuestions.length,
+        correct: correctCount,
+        isMock: true,
+      });
+    }
   };
 
   const mockCorrectCount = Object.entries(mockAnswers).filter(
@@ -322,7 +358,25 @@ export const AptitudeArena: React.FC<AptitudeArenaProps> = ({ onScoreUpdate }) =
                   </p>
                 </div>
 
-                <div className="flex justify-end pt-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                  <span
+                    className={`text-xs font-semibold px-3 py-1 rounded-lg border ${
+                      selectedOption === currentQuestion.correctIndex &&
+                      (totalAttempted > 0
+                        ? Math.round((totalCorrect / totalAttempted) * 100)
+                        : 0) >= 60
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : 'bg-amber-50 border-amber-200 text-amber-800'
+                    }`}
+                  >
+                    {selectedOption === currentQuestion.correctIndex &&
+                    (totalAttempted > 0
+                      ? Math.round((totalCorrect / totalAttempted) * 100)
+                      : 0) >= 60
+                      ? 'Accurate answer (60%+ accuracy) · Streak eligible'
+                      : '60%+ accuracy required to earn daily streak'}
+                  </span>
+
                   <button
                     onClick={handleGenerateNext}
                     className="flex items-center gap-2 px-6 py-2.5 bg-[#18181B] hover:bg-black text-white font-medium rounded-xl text-xs transition shadow-sm active:scale-95"

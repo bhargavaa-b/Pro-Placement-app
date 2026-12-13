@@ -25,7 +25,7 @@ import { CandidateLoginPage } from './components/CandidateLoginPage';
 import { AboutProPlacementPage } from './components/AboutProPlacementPage';
 import { ContentsList, BlackRedMicIcon } from './components/ContentsList';
 import { DsaHub } from './components/DsaHub';
-import { AptitudeArena } from './components/AptitudeArena';
+import { AptitudeArena, AptitudeScoreResult } from './components/AptitudeArena';
 import { VoiceCoach } from './components/VoiceCoach';
 import { CurriculumRoadmap } from './components/CurriculumRoadmap';
 import { ByteRunnerGame } from './components/ByteRunnerGame';
@@ -63,6 +63,7 @@ import {
   syncCandidateToSupabase,
   loadCandidateFromSupabase,
 } from './lib/supabase';
+import { safeFetchJson } from './utils/safeFetch';
 
 type NavTab =
   | 'contents'
@@ -87,10 +88,28 @@ function getDaysDifference(startDateStr: string, endDateStr: string): number {
   return Math.max(0, Math.round((end - start) / (1000 * 60 * 60 * 24)));
 }
 
+const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+
+function readStreakResetMs(email: string): number {
+  try {
+    const raw = localStorage.getItem(`pp_streak_reset_${email.trim().toLowerCase()}`);
+    return raw ? Number(raw) || 0 : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeStreakResetMs(email: string, ts: number): void {
+  try {
+    localStorage.setItem(`pp_streak_reset_${email.trim().toLowerCase()}`, String(ts));
+  } catch {
+    // Ignore
+  }
+}
+
 /**
  * Enforces that daily streak counts when candidate completes daily tasks,
- * and increments by at most 1 per calendar day. Preserves streak across
- * phone and laptop devices so switching devices never zeroes the streak.
+ * and strictly resets streakDays to 0 if the candidate does not use the app within 24 hours.
  */
 function normalizeDailyStreak(profile: UserProfile): {
   streakDays: number;
@@ -98,6 +117,8 @@ function normalizeDailyStreak(profile: UserProfile): {
   dailyTasksDate: string;
   loginStartDate: string;
   lastActiveTimestamp: number;
+  streakResetAtMs?: number;
+  streakExpired?: boolean;
   dailyTasksCompleted: UserProfile['dailyTasksCompleted'];
 } {
   const todayStr = getTodayDateString();
@@ -154,8 +175,7 @@ function normalizeDailyStreak(profile: UserProfile): {
   const hasCompletedAnyTaskToday = Boolean(
     dailyTasksCompleted.dsaToday ||
       dailyTasksCompleted.aptitudeToday ||
-      dailyTasksCompleted.commToday ||
-      dailyTasksCompleted.streakShieldChecked
+      dailyTasksCompleted.commToday
   );
 
   let streakDays =
@@ -163,41 +183,47 @@ function normalizeDailyStreak(profile: UserProfile): {
       ? profile.streakDays
       : 0;
   let lastStreakDate = profile.lastStreakDate || '';
+  let streakResetAtMs = profile.streakResetAtMs || readStreakResetMs(emailKey) || undefined;
+  let streakExpired = Boolean(profile.streakExpired);
 
   // 24-HOUR STRICT INACTIVITY ZERO RULE:
   // If the user has not used the app within 24 hours (86,400,000 ms), their streak resets to zero.
-  const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
-  const isInactiveOver24Hours = prevActiveMs > 0 && (nowMs - prevActiveMs) > TWENTY_FOUR_HOURS_MS;
+  const isInactiveOver24Hours = prevActiveMs > 0 && nowMs - prevActiveMs > TWENTY_FOUR_HOURS_MS;
   const daysDiff = lastStreakDate ? getDaysDifference(lastStreakDate, todayStr) : 999;
 
-  if (isInactiveOver24Hours || daysDiff > 1) {
-    // Inactive for more than 24 hours or missed days: zero streak immediately
+  if (isInactiveOver24Hours || (lastStreakDate && daysDiff > 1)) {
+    if (streakDays > 0 || lastStreakDate) {
+      streakResetAtMs = nowMs;
+      writeStreakResetMs(emailKey, nowMs);
+      streakExpired = true;
+    }
     streakDays = 0;
     lastStreakDate = '';
   }
 
   if (hasCompletedAnyTaskToday) {
+    streakExpired = false;
     if (lastStreakDate === todayStr && streakDays >= 1) {
-      // Already completed tasks today and credited
       streakDays = Math.max(1, streakDays);
-    } else if (lastStreakDate && lastStreakDate !== todayStr && daysDiff === 1) {
-      // Completed consecutive day within 24 hours
+    } else if (lastStreakDate && lastStreakDate !== todayStr && daysDiff === 1 && !isInactiveOver24Hours) {
       streakDays = Math.max(0, streakDays) + 1;
       lastStreakDate = todayStr;
     } else {
-      // Started or restarted streak today
       streakDays = 1;
       lastStreakDate = todayStr;
     }
   } else {
     // 0 daily tasks completed today: check if yesterday's streak is still alive within 24 hours
-    if (lastStreakDate === todayStr) {
+    if (lastStreakDate === todayStr && !isInactiveOver24Hours) {
       streakDays = Math.max(0, streakDays);
     } else if (lastStreakDate && daysDiff === 1 && !isInactiveOver24Hours) {
-      // Still within 24-hour window from yesterday; streak intact until 24h expires
       streakDays = Math.max(0, streakDays);
     } else {
-      // Missed 24 hours without completing tasks: reset to zero!
+      if (streakDays > 0 || lastStreakDate) {
+        streakResetAtMs = nowMs;
+        writeStreakResetMs(emailKey, nowMs);
+        streakExpired = true;
+      }
       streakDays = 0;
       lastStreakDate = '';
     }
@@ -209,6 +235,8 @@ function normalizeDailyStreak(profile: UserProfile): {
     dailyTasksDate: todayStr,
     loginStartDate,
     lastActiveTimestamp: nowMs,
+    streakResetAtMs,
+    streakExpired,
     dailyTasksCompleted,
   };
 }
@@ -223,7 +251,11 @@ export default function App() {
     }
     return true;
   });
+  const [introNextTarget, setIntroNextTarget] = useState<
+    'about' | 'login_or_workspace'
+  >('about');
   const [showAboutPage, setShowAboutPage] = useState(true);
+  const [hasEnteredWorkspace, setHasEnteredWorkspace] = useState(false);
   const [activeTab, setActiveTab] = useState<NavTab>(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -301,6 +333,15 @@ export default function App() {
           lastStreakDate: parsed.lastStreakDate || '',
           dailyTasksDate: parsed.dailyTasksDate || '',
           loginStartDate: parsed.loginStartDate,
+          lastActiveTimestamp:
+            typeof parsed.lastActiveTimestamp === 'number'
+              ? parsed.lastActiveTimestamp
+              : undefined,
+          streakResetAtMs:
+            typeof parsed.streakResetAtMs === 'number'
+              ? parsed.streakResetAtMs
+              : undefined,
+          streakExpired: Boolean(parsed.streakExpired),
           streakShieldActive: Boolean(parsed.streakShieldActive),
           highGameScore:
             typeof parsed.highGameScore === 'number' ? parsed.highGameScore : 0,
@@ -342,58 +383,113 @@ export default function App() {
     }
   );
 
-  // Realtime multi-device cloud synchronizer (Phone & Laptop)
+  // Realtime multi-device cloud synchronizer (Phone & Laptop, visibility-aware & non-polling-storm)
+  const lastRemoteSyncMsRef = useRef<number>(0);
   const syncWithRemoteCloud = useCallback(async (targetEmail?: string) => {
     const email = (targetEmail || currentProfile?.email || '').trim().toLowerCase();
     if (!email) return;
 
+    lastRemoteSyncMsRef.current = Date.now();
     try {
-      const res = await fetch(`/api/auth/profile?email=${encodeURIComponent(email)}`);
-      if (res.ok) {
-        const payload = await res.json();
-        if (payload?.success && payload?.user) {
-          const remote = payload.user;
-          setCurrentProfile((prev) => {
-            if (!prev || prev.email.trim().toLowerCase() !== email) return prev;
-            const mergedStreak = Math.max(prev.streakDays || 0, Number(remote.streakDays) || 0);
-            const mergedShield = Boolean(prev.streakShieldActive || remote.streakShieldActive);
-            const mergedDSA = Array.from(new Set([...(prev.solvedDSAIds || []), ...(remote.solvedDSAIds || [])]));
-            const mergedApt = Array.from(new Set([...(prev.solvedAptitudeIds || []), ...(remote.solvedAptitudeIds || [])]));
-            const mergedBmk = Array.from(new Set([...(prev.bookmarkedDSAIds || []), ...(remote.bookmarkedDSAIds || [])]));
-            const mergedScore = Math.max(prev.highGameScore || 0, Number(remote.highGameScore) || 0);
+      const result = await safeFetchJson<{ success?: boolean; user?: any }>(
+        `/api/auth/profile?email=${encodeURIComponent(email)}`,
+        { timeoutMs: 10000, retries: 1 }
+      );
+      if (result.ok && result.data?.success && result.data?.user) {
+        const remote = result.data.user;
+        const nowMs = Date.now();
+        const remoteActiveMs =
+          typeof remote.lastActiveTimestamp === 'number'
+            ? remote.lastActiveTimestamp
+            : typeof remote.lastHeartbeatMs === 'number'
+              ? remote.lastHeartbeatMs
+              : 0;
+        const remoteInactiveOver24h =
+          remoteActiveMs > 0 && nowMs - remoteActiveMs > TWENTY_FOUR_HOURS_MS;
 
-            const todayStr = getTodayDateString();
-            const prevIsToday = prev.dailyTasksDate === todayStr;
-            const remoteIsToday = remote.dailyTasksDate === todayStr;
+        setCurrentProfile((prev) => {
+          if (!prev || prev.email.trim().toLowerCase() !== email) return prev;
 
-            const mergedTasks = {
-              dsaToday: Boolean((prevIsToday && prev.dailyTasksCompleted?.dsaToday) || (remoteIsToday && remote.dailyTasksCompleted?.dsaToday)),
-              aptitudeToday: Boolean((prevIsToday && prev.dailyTasksCompleted?.aptitudeToday) || (remoteIsToday && remote.dailyTasksCompleted?.aptitudeToday)),
-              commToday: Boolean((prevIsToday && prev.dailyTasksCompleted?.commToday) || (remoteIsToday && remote.dailyTasksCompleted?.commToday)),
-              streakShieldChecked: Boolean((prevIsToday && prev.dailyTasksCompleted?.streakShieldChecked) || (remoteIsToday && remote.dailyTasksCompleted?.streakShieldChecked)),
-            };
+          const localResetAt = prev.streakResetAtMs || readStreakResetMs(email);
+          const localStreakZeroed =
+            prev.streakDays === 0 &&
+            !prev.lastStreakDate &&
+            Boolean(prev.streakExpired || localResetAt > 0);
+          const remoteIsOlderThanReset =
+            localResetAt > 0 && (remoteActiveMs === 0 || remoteActiveMs <= localResetAt);
 
-            const rawMerged: UserProfile = {
-              ...prev,
-              name: prev.name || remote.name || 'Candidate',
-              university: prev.university || remote.university || 'Engineering Institution',
-              graduationYear: prev.graduationYear || remote.graduationYear || '',
-              streakDays: mergedStreak,
-              lastStreakDate: remote.lastStreakDate || prev.lastStreakDate || '',
-              dailyTasksDate: todayStr,
-              streakShieldActive: mergedShield,
-              highGameScore: mergedScore,
-              solvedDSAIds: mergedDSA,
-              solvedAptitudeIds: mergedApt,
-              bookmarkedDSAIds: mergedBmk,
-              dailyTasksCompleted: mergedTasks,
-            };
-            const normalized = normalizeDailyStreak(rawMerged);
-            const merged = { ...rawMerged, ...normalized };
-            saveSecureProfile(merged);
-            return merged;
-          });
-        }
+          const remoteExpired =
+            remoteInactiveOver24h ||
+            (Number(remote.streakDays) === 0 && !remote.lastStreakDate);
+
+          let mergedStreak = 0;
+          let mergedLastStreakDate = '';
+          if (remoteExpired || (localStreakZeroed && remoteIsOlderThanReset)) {
+            mergedStreak = 0;
+            mergedLastStreakDate = '';
+          } else {
+            mergedStreak = Math.max(prev.streakDays || 0, Number(remote.streakDays) || 0);
+            mergedLastStreakDate = remote.lastStreakDate || prev.lastStreakDate || '';
+          }
+
+          const mergedShield = Boolean(prev.streakShieldActive || remote.streakShieldActive);
+          const mergedDSA = Array.from(new Set([...(prev.solvedDSAIds || []), ...(remote.solvedDSAIds || [])]));
+          const mergedApt = Array.from(new Set([...(prev.solvedAptitudeIds || []), ...(remote.solvedAptitudeIds || [])]));
+          const mergedBmk = Array.from(new Set([...(prev.bookmarkedDSAIds || []), ...(remote.bookmarkedDSAIds || [])]));
+          const mergedScore = Math.max(prev.highGameScore || 0, Number(remote.highGameScore) || 0);
+
+          const todayStr = getTodayDateString();
+          const prevIsToday = prev.dailyTasksDate === todayStr;
+          const remoteIsToday = remote.dailyTasksDate === todayStr;
+
+          const mergedTasks =
+            mergedStreak === 0 && !mergedLastStreakDate && localStreakZeroed
+              ? {
+                  dsaToday: false,
+                  aptitudeToday: false,
+                  commToday: false,
+                  streakShieldChecked: false,
+                }
+              : {
+                  dsaToday: Boolean((prevIsToday && prev.dailyTasksCompleted?.dsaToday) || (remoteIsToday && remote.dailyTasksCompleted?.dsaToday)),
+                  aptitudeToday: Boolean((prevIsToday && prev.dailyTasksCompleted?.aptitudeToday) || (remoteIsToday && remote.dailyTasksCompleted?.aptitudeToday)),
+                  commToday: Boolean((prevIsToday && prev.dailyTasksCompleted?.commToday) || (remoteIsToday && remote.dailyTasksCompleted?.commToday)),
+                  streakShieldChecked: Boolean((prevIsToday && prev.dailyTasksCompleted?.streakShieldChecked) || (remoteIsToday && remote.dailyTasksCompleted?.streakShieldChecked)),
+                };
+
+          const noMeaningfulChange =
+            prev.streakDays === mergedStreak &&
+            prev.streakShieldActive === mergedShield &&
+            prev.highGameScore === mergedScore &&
+            prev.solvedDSAIds.length === mergedDSA.length &&
+            prev.solvedAptitudeIds.length === mergedApt.length &&
+            prev.bookmarkedDSAIds.length === mergedBmk.length &&
+            prev.dailyTasksCompleted?.dsaToday === mergedTasks.dsaToday &&
+            prev.dailyTasksCompleted?.aptitudeToday === mergedTasks.aptitudeToday &&
+            prev.dailyTasksCompleted?.commToday === mergedTasks.commToday;
+
+          if (noMeaningfulChange) return prev;
+
+          const rawMerged: UserProfile = {
+            ...prev,
+            name: prev.name || remote.name || 'Candidate',
+            university: prev.university || remote.university || 'Engineering Institution',
+            graduationYear: prev.graduationYear || remote.graduationYear || '',
+            streakDays: mergedStreak,
+            lastStreakDate: mergedLastStreakDate,
+            dailyTasksDate: todayStr,
+            streakShieldActive: mergedShield,
+            highGameScore: mergedScore,
+            solvedDSAIds: mergedDSA,
+            solvedAptitudeIds: mergedApt,
+            bookmarkedDSAIds: mergedBmk,
+            dailyTasksCompleted: mergedTasks,
+          };
+          const normalized = normalizeDailyStreak(rawMerged);
+          const merged = { ...rawMerged, ...normalized };
+          saveSecureProfile(merged);
+          return merged;
+        });
       }
     } catch {
       // Non-blocking
@@ -410,10 +506,18 @@ export default function App() {
           unsubFs = subscribeCandidateFromFirestore((remoteData) => {
             setCurrentProfile((prev) => {
               if (!prev) return prev;
+              const email = prev.email.trim().toLowerCase();
+              const localResetAt = prev.streakResetAtMs || readStreakResetMs(email);
+              const localZeroed =
+                prev.streakDays === 0 &&
+                !prev.lastStreakDate &&
+                Boolean(prev.streakExpired || localResetAt > 0);
               const updated: UserProfile = {
                 ...prev,
                 ...remoteData,
-                streakDays: Math.max(prev.streakDays || 0, remoteData.streakDays || 0),
+                streakDays: localZeroed
+                  ? 0
+                  : Math.max(prev.streakDays || 0, remoteData.streakDays || 0),
                 highGameScore: Math.max(prev.highGameScore || 0, remoteData.highGameScore || 0),
               };
               const normalized = normalizeDailyStreak(updated);
@@ -433,20 +537,56 @@ export default function App() {
     };
   }, [syncWithRemoteCloud]);
 
-  // Realtime Polling & Window Focus/Visibility Synchronization across Phone & Laptop
+  // Visibility-Aware Cloud Sync + Immediate 24-Hour Expiry Sync
   useEffect(() => {
     if (!currentProfile?.email) return;
     const activeEmail = currentProfile.email.trim().toLowerCase();
+
+    // If initial local normalization expired the streak to 0, push 0 immediately to backend/Supabase/Firestore
+    if (currentProfile.streakExpired && currentProfile.streakDays === 0) {
+      let sessionToken = '';
+      try {
+        sessionToken = sessionStorage.getItem('pp_session_token') || '';
+      } catch {
+        // Ignore
+      }
+      safeFetchJson('/api/auth/sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Session-Token': sessionToken,
+        },
+        body: JSON.stringify({ user: currentProfile }),
+        timeoutMs: 10000,
+        retries: 1,
+      }).catch(() => {});
+      syncCandidateToSupabase(currentProfile).catch(() => {});
+      syncCandidateToFirestore(currentProfile).catch(() => {});
+    }
 
     // 1. Initial hydrate from Supabase & server
     loadCandidateFromSupabase(activeEmail).then((supaData) => {
       if (!supaData) return;
       setCurrentProfile((prev) => {
         if (!prev || prev.email.trim().toLowerCase() !== activeEmail) return prev;
+        const supaActiveMs = supaData.lastActiveTimestamp || 0;
+        const supaStaleOver24h =
+          supaActiveMs > 0 && Date.now() - supaActiveMs > TWENTY_FOUR_HOURS_MS;
+        const localResetAt = prev.streakResetAtMs || readStreakResetMs(activeEmail);
+        const localZeroed =
+          prev.streakDays === 0 &&
+          !prev.lastStreakDate &&
+          Boolean(prev.streakExpired || localResetAt > 0);
+        const supaOlderThanReset =
+          localResetAt > 0 && (supaActiveMs === 0 || supaActiveMs <= localResetAt);
+
         const rawMerged: UserProfile = {
           ...prev,
           graduationYear: prev.graduationYear || supaData.graduationYear || '',
-          streakDays: Math.max(prev.streakDays || 0, supaData.streakDays || 0),
+          streakDays:
+            supaStaleOver24h || (localZeroed && supaOlderThanReset)
+              ? prev.streakDays || 0
+              : Math.max(prev.streakDays || 0, supaData.streakDays || 0),
           streakShieldActive: prev.streakShieldActive || Boolean(supaData.streakShieldActive),
           highGameScore: Math.max(prev.highGameScore, supaData.highGameScore || 0),
           solvedDSAIds: Array.from(new Set([...(prev.solvedDSAIds || []), ...(supaData.solvedDSAIds || [])])),
@@ -462,34 +602,44 @@ export default function App() {
 
     syncWithRemoteCloud(activeEmail);
 
-    // 2. Periodic background sync every 6 seconds
+    // 2. Background sync every ~90-105s ONLY while tab is visible (with jitter)
+    const syncJitterMs = 90_000 + Math.floor(Math.random() * 15_000);
     const syncTimer = setInterval(() => {
-      syncWithRemoteCloud(activeEmail);
-    }, 6000);
-
-    // 3. Instant sync whenever phone/laptop tab or window comes into focus
-    const handleActiveFocus = () => {
       if (document.visibilityState === 'visible') {
+        syncWithRemoteCloud(activeEmail);
+      }
+    }, syncJitterMs);
+
+    // 3. Enforce 24h streak check & sync when returning to tab/window (throttled to at most once every 15s)
+    const handleActiveFocus = () => {
+      if (document.visibilityState !== 'visible') return;
+      setCurrentProfile((prev) => {
+        if (!prev) return prev;
+        const normalized = normalizeDailyStreak(prev);
+        const updated = { ...prev, ...normalized };
+        saveSecureProfile(updated);
+        if (updated.streakExpired && updated.streakDays === 0 && prev.streakDays > 0) {
+          safeFetchJson('/api/auth/sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user: updated }),
+            timeoutMs: 10000,
+            retries: 1,
+          }).catch(() => {});
+          syncCandidateToSupabase(updated).catch(() => {});
+          syncCandidateToFirestore(updated).catch(() => {});
+        }
+        return updated;
+      });
+      if (Date.now() - lastRemoteSyncMsRef.current > 15_000) {
         syncWithRemoteCloud(activeEmail);
       }
     };
     window.addEventListener('visibilitychange', handleActiveFocus);
     window.addEventListener('focus', handleActiveFocus);
 
-    // 4. Multi-user heartbeat
-    const sendHeartbeat = () => {
-      fetch('/api/community/heartbeat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: activeEmail }),
-      }).catch(() => {});
-    };
-    sendHeartbeat();
-    const hbTimer = setInterval(sendHeartbeat, 60000);
-
     return () => {
       clearInterval(syncTimer);
-      clearInterval(hbTimer);
       window.removeEventListener('visibilitychange', handleActiveFocus);
       window.removeEventListener('focus', handleActiveFocus);
     };
@@ -534,20 +684,25 @@ export default function App() {
     []
   );
 
-  // Real-time Admin Broadcast Notification subscription (SSE + REST + Firestore mirror)
+  // Real-time Admin Broadcast Notification subscription (SSE primary + disconnected fallback poll + Firestore mirror)
   useEffect(() => {
     if (!currentProfile) return;
 
-    fetch('/api/notifications')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.notifications && Array.isArray(data.notifications)) {
-          mergeNotificationList(data.notifications);
-        }
-      })
-      .catch(() => {});
-
     let evtSource: EventSource | null = null;
+
+    const fetchNotifications = () => {
+      safeFetchJson<{ notifications?: AppBroadcastNotification[] }>(
+        '/api/notifications',
+        { timeoutMs: 10000, retries: 1 }
+      )
+        .then((res) => {
+          if (res.ok && res.data?.notifications && Array.isArray(res.data.notifications)) {
+            mergeNotificationList(res.data.notifications);
+          }
+        })
+        .catch(() => {});
+    };
+
     try {
       evtSource = new EventSource('/api/notifications/stream');
       evtSource.onmessage = (event) => {
@@ -584,6 +739,18 @@ export default function App() {
                 // Ignore Notification errors on restricted contexts
               }
             }
+          } else if (
+            payload?.type === 'seen_update' &&
+            payload.counts &&
+            typeof payload.counts === 'object'
+          ) {
+            setBroadcastNotifications((prev) =>
+              prev.map((n) =>
+                typeof payload.counts[n.id] === 'number'
+                  ? { ...n, seenCount: payload.counts[n.id] }
+                  : n
+              )
+            );
           } else if (payload?.type === 'delete' && typeof payload.id === 'string') {
             setBroadcastNotifications((prev) =>
               prev.filter((n) => n.id !== payload.id)
@@ -594,8 +761,16 @@ export default function App() {
         }
       };
     } catch {
-      // Non-blocking
+      fetchNotifications();
     }
+
+    // Fallback polling every ~90s ONLY if SSE stream is not open
+    const fallbackJitterMs = 90_000 + Math.floor(Math.random() * 15_000);
+    const pollTimer = setInterval(() => {
+      if (!evtSource || evtSource.readyState !== EventSource.OPEN) {
+        fetchNotifications();
+      }
+    }, fallbackJitterMs);
 
     let unsubFsNotifs: (() => void) | undefined;
     try {
@@ -615,10 +790,44 @@ export default function App() {
     }
 
     return () => {
+      clearInterval(pollTimer);
       if (evtSource) evtSource.close();
       if (unsubFsNotifs) unsubFsNotifs();
     };
   }, [currentProfile?.email, mergeNotificationList]);
+
+  const reportNotificationsSeenToServer = useCallback(
+    (items: AppBroadcastNotification[]) => {
+      const email = (currentProfile?.email || '').trim().toLowerCase();
+      if (!email || items.length === 0) return;
+      const ids = items.map((n) => n.id).filter(Boolean).slice(0, 200);
+      if (ids.length === 0) return;
+      safeFetchJson<{ counts?: Record<string, number> }>(
+        '/api/notifications/seen',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, notificationIds: ids }),
+          timeoutMs: 10000,
+          retries: 1,
+        }
+      )
+        .then((res) => {
+          if (res.ok && res.data?.counts && typeof res.data.counts === 'object') {
+            const counts = res.data.counts;
+            setBroadcastNotifications((prev) =>
+              prev.map((n) =>
+                typeof counts[n.id] === 'number'
+                  ? { ...n, seenCount: counts[n.id] }
+                  : n
+              )
+            );
+          }
+        })
+        .catch(() => {});
+    },
+    [currentProfile?.email]
+  );
 
   const markAllNotificationsRead = useCallback(() => {
     const now = Date.now();
@@ -629,7 +838,12 @@ export default function App() {
     } catch {
       // Ignore
     }
-  }, [currentProfile?.email]);
+    reportNotificationsSeenToServer(broadcastNotifications);
+  }, [
+    currentProfile?.email,
+    broadcastNotifications,
+    reportNotificationsSeenToServer,
+  ]);
 
   const unreadNotifCount = broadcastNotifications.filter(
     (n) => (Date.parse(n.createdAt) || 0) > lastReadNotifMs
@@ -648,14 +862,21 @@ export default function App() {
     saveSecureProfile(cleanProfile);
 
     // Sync to Express API with session token verification
-    const sessionToken = sessionStorage.getItem('pp_session_token') || '';
-    fetch('/api/auth/sync', {
+    let sessionToken = '';
+    try {
+      sessionToken = sessionStorage.getItem('pp_session_token') || '';
+    } catch {
+      // Ignore storage access restriction
+    }
+    safeFetchJson('/api/auth/sync', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'X-Session-Token': sessionToken,
       },
       body: JSON.stringify({ user: cleanProfile }),
+      timeoutMs: 12000,
+      retries: 1,
     }).catch(() => {});
 
     // Sync to Supabase
@@ -670,6 +891,8 @@ export default function App() {
     auth.signOut().catch(() => {});
     setTabHistory(['contents']);
     setActiveTab('contents');
+    setHasEnteredWorkspace(false);
+    setShowAboutPage(false);
     setCurrentProfile(null);
   };
 
@@ -1021,11 +1244,6 @@ export default function App() {
           ...prev,
           highGameScore: nextHighScore,
           streakShieldActive: nextShield,
-          dailyTasksDate: getTodayDateString(),
-          dailyTasksCompleted: {
-            ...prev.dailyTasksCompleted,
-            streakShieldChecked: true,
-          },
         };
         const normalized = normalizeDailyStreak(updated);
         const cleanProfile: UserProfile = {
@@ -1037,14 +1255,21 @@ export default function App() {
         };
         saveSecureProfile(cleanProfile);
 
-        const sessionToken = sessionStorage.getItem('pp_session_token') || '';
-        fetch('/api/auth/sync', {
+        let sessionToken = '';
+        try {
+          sessionToken = sessionStorage.getItem('pp_session_token') || '';
+        } catch {
+          // Ignore
+        }
+        safeFetchJson('/api/auth/sync', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'X-Session-Token': sessionToken,
           },
           body: JSON.stringify({ user: cleanProfile }),
+          timeoutMs: 12000,
+          retries: 1,
         }).catch(() => {});
         syncCandidateToSupabase(cleanProfile).catch(() => {});
         syncCandidateToFirestore(cleanProfile).catch(() => {});
@@ -1061,11 +1286,6 @@ export default function App() {
       const updated: UserProfile = {
         ...prev,
         streakShieldActive: true,
-        dailyTasksDate: getTodayDateString(),
-        dailyTasksCompleted: {
-          ...prev.dailyTasksCompleted,
-          streakShieldChecked: true,
-        },
       };
       const normalized = normalizeDailyStreak(updated);
       const cleanProfile: UserProfile = { ...updated, ...normalized };
@@ -1074,27 +1294,47 @@ export default function App() {
     });
   }, []);
 
-  // 1. Intro Animation Screen displayed first on launch
+  // 1. Intro Animation Screen displayed on launch and when clicking Candidate Login
   if (showIntroAnimation) {
     return (
-      <IntroSplashAnimation onFinish={() => setShowIntroAnimation(false)} />
+      <IntroSplashAnimation
+        onFinish={() => {
+          setShowIntroAnimation(false);
+          if (introNextTarget === 'login_or_workspace') {
+            setIntroNextTarget('about');
+            if (currentProfile) {
+              const normalized = normalizeDailyStreak(currentProfile);
+              const refreshed = { ...currentProfile, ...normalized };
+              saveSecureProfile(refreshed);
+              setCurrentProfile(refreshed);
+              setActiveTab('contents');
+              setHasEnteredWorkspace(true);
+              syncWithRemoteCloud(refreshed.email);
+            } else {
+              setShowAboutPage(false);
+            }
+            try {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            } catch {
+              // Ignore
+            }
+          }
+        }}
+      />
     );
   }
 
-  // 2. If candidate is not signed in, show About Pro Placement page first, then Login screen
-  if (!currentProfile) {
+  // 2. Always show 1st page (AboutProPlacementPage) first on browser open;
+  // clicking Candidate Login opens the intro page and then opens the user's account or login form.
+  if (!hasEnteredWorkspace || !currentProfile) {
     if (showAboutPage) {
       return (
         <div className="min-h-screen bg-[#FCFCFD] text-[#18181B] flex flex-col font-sans selection:bg-[#D4AF37] selection:text-white">
           <AboutProPlacementPage
             onOpenLegalModal={(modal) => setLegalModal(modal)}
             onProceedToLogin={() => {
-              setShowAboutPage(false);
-              try {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              } catch {
-                // Ignore
-              }
+              setIntroNextTarget('login_or_workspace');
+              setShowIntroAnimation(true);
             }}
           />
           <LegalModals
@@ -1124,6 +1364,8 @@ export default function App() {
             saveSecureProfile(finalUser);
             setCurrentProfile(finalUser);
             setActiveTab('contents');
+            setHasEnteredWorkspace(true);
+            setShowAboutPage(true);
             if (welcomeEmail?.sent && welcomeEmail.recipient) {
               setWelcomeEmailNotice(
                 `Welcome greeting sent to ${welcomeEmail.recipient}`
@@ -1357,7 +1599,7 @@ export default function App() {
               onClick={() => {
                 setNotificationsInitialView('inbox');
                 setShowNotificationsModal(true);
-                markAllNotificationsRead();
+                reportNotificationsSeenToServer(broadcastNotifications);
               }}
               aria-label="Open Notifications Window"
               title="Notifications, Admin Announcements & Streak Alerts"
@@ -1488,40 +1730,73 @@ export default function App() {
 
         {activeTab === 'aptitude' && (
           <AptitudeArena
-            onScoreUpdate={() => {
-              const aptCount = currentProfile.solvedAptitudeIds.length + 1;
-              const newAptId = `apt_${Date.now()}_${aptCount}`;
-              const nextAptIds = [
-                ...currentProfile.solvedAptitudeIds,
-                newAptId,
-              ];
+            onScoreUpdate={(result: AptitudeScoreResult) => {
+              const prevCount = currentProfile.mockTestsTaken || 0;
+              const prevAvg = currentProfile.avgMockAccuracy || 0;
+              const turnAcc = result.isMock
+                ? result.accuracyPct
+                : result.isCorrect
+                ? 100
+                : 0;
+              const nextCount = prevCount + 1;
+              const nextAvg = Math.round(
+                (prevAvg * prevCount + turnAcc) / nextCount
+              );
+
+              const qualifiesForStreak = result.isMock
+                ? result.accuracyPct >= 60
+                : result.isCorrect && result.accuracyPct >= 60;
+
+              let nextAptIds = currentProfile.solvedAptitudeIds;
+              if (qualifiesForStreak) {
+                const aptCount = currentProfile.solvedAptitudeIds.length + 1;
+                const newAptId = `apt_${Date.now()}_${aptCount}`;
+                nextAptIds = [...currentProfile.solvedAptitudeIds, newAptId];
+                recordSolvedProblemInFirestore(newAptId, 'APTITUDE', true).catch(
+                  () => {}
+                );
+              }
 
               updateProfile({
                 ...currentProfile,
                 solvedAptitudeIds: nextAptIds,
+                mockTestsTaken: nextCount,
+                avgMockAccuracy: nextAvg,
                 dailyTasksDate: getTodayDateString(),
                 dailyTasksCompleted: {
                   ...currentProfile.dailyTasksCompleted,
-                  aptitudeToday: true,
+                  aptitudeToday: qualifiesForStreak
+                    ? true
+                    : currentProfile.dailyTasksCompleted.aptitudeToday,
                 },
               });
-
-              recordSolvedProblemInFirestore(newAptId, 'APTITUDE', true).catch(
-                () => {}
-              );
             }}
           />
         )}
 
         {activeTab === 'voice' && (
           <VoiceCoach
-            onSessionComplete={() => {
+            onSessionComplete={(accuracyPct?: number) => {
+              const sessionAcc =
+                typeof accuracyPct === 'number' ? accuracyPct : 85;
+              const prevCount = currentProfile.mockTestsTaken || 0;
+              const prevAvg = currentProfile.avgMockAccuracy || 0;
+              const nextCount = prevCount + 1;
+              const nextAvg = Math.round(
+                (prevAvg * prevCount + sessionAcc) / nextCount
+              );
+              const qualifiesForStreak = sessionAcc >= 60;
+
               updateProfile({
                 ...currentProfile,
+                mockTestsTaken: nextCount,
+                avgMockAccuracy: nextAvg,
                 dailyTasksDate: getTodayDateString(),
                 dailyTasksCompleted: {
                   ...currentProfile.dailyTasksCompleted,
-                  commToday: true,
+                  commToday: qualifiesForStreak
+                    ? true
+                    : currentProfile.dailyTasksCompleted.commToday,
                 },
               });
             }}
@@ -1611,7 +1886,7 @@ export default function App() {
             opacity: swipeBackIndicator.opacity,
           }}
         >
-          <div className="w-10 h-10 rounded-full bg-[#0B2545]/90 backdrop-blur-md text-white shadow-2xl flex items-center justify-center border border-white/20">
+          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#07162B]/95 via-[#0B2545]/95 to-[#1D4E89]/95 backdrop-blur-md text-white shadow-2xl flex items-center justify-center border border-white/20">
             <ArrowLeft className="w-5 h-5 text-white" />
           </div>
         </div>
@@ -1636,7 +1911,7 @@ export default function App() {
           aria-live="polite"
           className="fixed top-20 right-4 sm:right-6 z-50 max-w-sm bg-white border border-amber-300 rounded-2xl shadow-2xl p-3.5 flex items-start gap-3 animate-in fade-in slide-in-from-top-3 duration-200"
         >
-          <div className="w-9 h-9 rounded-xl bg-[#0B2545] text-[#D4AF37] flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#07162B] via-[#0B2545] to-[#1D4E89] text-[#D4AF37] flex items-center justify-center shrink-0">
             <Megaphone className="w-4 h-4" />
           </div>
           <div className="flex-1 min-w-0">
@@ -1678,7 +1953,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-7 left-4 sm:left-6 z-40 px-4 py-2.5 bg-[#0B2545] text-white text-xs font-semibold rounded-xl shadow-2xl border border-[#D4AF37]/50 flex items-center gap-2.5"
+          className="fixed bottom-7 left-4 sm:left-6 z-40 px-4 py-2.5 bg-gradient-to-r from-[#07162B] via-[#0B2545] to-[#1D4E89] text-white text-xs font-semibold rounded-xl shadow-2xl border border-[#D4AF37]/50 flex items-center gap-2.5"
         >
           <MailCheck className="w-4 h-4 text-[#D4AF37] shrink-0" />
           <span>{welcomeEmailNotice}</span>
@@ -1694,7 +1969,10 @@ export default function App() {
       <NotificationsWindowModal
         isOpen={showNotificationsModal}
         initialView={notificationsInitialView}
-        onClose={() => setShowNotificationsModal(false)}
+        onClose={() => {
+          setShowNotificationsModal(false);
+          markAllNotificationsRead();
+        }}
         notifications={broadcastNotifications}
         lastReadAtMs={lastReadNotifMs}
         unreadCount={unreadNotifCount}

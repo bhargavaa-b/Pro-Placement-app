@@ -199,7 +199,7 @@ export const InterviewHub: React.FC = () => {
                 onClick={() => setActiveSection(tab.id as any)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition ${
                   isActive
-                    ? 'bg-[#0B2545] text-white shadow-2xs'
+                    ? 'bg-gradient-to-r from-[#07162B] via-[#0B2545] to-[#1D4E89] text-white shadow-2xs'
                     : 'bg-[#FAFAFA] text-gray-700 border border-gray-200'
                 }`}
               >
@@ -222,7 +222,7 @@ export const InterviewHub: React.FC = () => {
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2 border-b border-gray-100 pb-2">
                   <div className="flex items-center gap-2">
-                    <span className="w-6 h-6 rounded-lg bg-[#0B2545] text-white font-mono text-[11px] font-bold flex items-center justify-center">
+                    <span className="w-6 h-6 rounded-lg bg-gradient-to-br from-[#07162B] via-[#0B2545] to-[#1D4E89] text-white font-mono text-[11px] font-bold flex items-center justify-center">
                       0{stage.step}
                     </span>
                     <h3 className="text-sm font-bold text-gray-900">

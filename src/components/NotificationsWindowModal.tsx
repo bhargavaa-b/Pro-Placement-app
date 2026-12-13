@@ -20,12 +20,15 @@ import {
   CheckCheck,
   Sparkles,
   KeyRound,
+  Eye,
+  History,
 } from 'lucide-react';
 import {
   streakNotificationService,
   StreakNotificationStatus,
 } from '../services/streakNotificationService';
 import { publishBroadcastNotificationToFirestore } from '../lib/firebase';
+import { safeFetchJson } from '../utils/safeFetch';
 
 export interface AppBroadcastNotification {
   id: string;
@@ -35,6 +38,7 @@ export interface AppBroadcastNotification {
   senderName: string;
   targetTab?: string;
   createdAt: string;
+  seenCount?: number;
 }
 
 interface NotificationsWindowModalProps {
@@ -116,18 +120,8 @@ export const NotificationsWindowModal: React.FC<
 
   // Admin Verification & Broadcast state (adminToken kept strictly in React memory)
   const [adminToken, setAdminToken] = useState<string>('');
-  const [adminStatus, setAdminStatus] = useState<{
-    envPasscodeConfigured: boolean;
-    isClaimed: boolean;
-    isPrimaryAdminEmail: boolean;
-  }>({
-    envPasscodeConfigured: false,
-    isClaimed: false,
-    isPrimaryAdminEmail: false,
-  });
   const [statusLoading, setStatusLoading] = useState(false);
   const [passcodeInput, setPasscodeInput] = useState('');
-  const [confirmPasscodeInput, setConfirmPasscodeInput] = useState('');
   const [adminAuthError, setAdminAuthError] = useState<string | null>(null);
   const [isVerifyingAdmin, setIsVerifyingAdmin] = useState(false);
 
@@ -167,22 +161,18 @@ export const NotificationsWindowModal: React.FC<
     const fetchAdminStatus = async () => {
       setStatusLoading(true);
       try {
-        const res = await fetch(
+        const result = await safeFetchJson<{ isUnlocked?: boolean }>(
           `/api/admin/status?email=${encodeURIComponent(userEmail || '')}`,
           {
             headers: adminToken
               ? { Authorization: `Bearer ${adminToken}` }
               : undefined,
+            timeoutMs: 10000,
+            retries: 1,
           }
         );
-        if (res.ok && !cancelled) {
-          const data = await res.json();
-          setAdminStatus({
-            envPasscodeConfigured: Boolean(data.envPasscodeConfigured),
-            isClaimed: Boolean(data.isClaimed),
-            isPrimaryAdminEmail: Boolean(data.isPrimaryAdminEmail),
-          });
-          if (adminToken && !data.isUnlocked) {
+        if (result.ok && result.data && !cancelled) {
+          if (adminToken && !result.data.isUnlocked) {
             setAdminToken('');
           }
         }
@@ -230,41 +220,6 @@ export const NotificationsWindowModal: React.FC<
     setStreakStatus(streakNotificationService.getStatus(streakDays));
   };
 
-  const handleClaimAdminPasscode = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAdminAuthError(null);
-    const cleanPass = passcodeInput.trim();
-    if (cleanPass.length < 6) {
-      setAdminAuthError('Passcode must be at least 6 characters long.');
-      return;
-    }
-    if (cleanPass !== confirmPasscodeInput.trim()) {
-      setAdminAuthError('Passcodes do not match. Please verify both entries.');
-      return;
-    }
-    setIsVerifyingAdmin(true);
-    try {
-      const res = await fetch('/api/admin/claim', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ passcode: cleanPass, email: userEmail }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data?.adminToken) {
-        setAdminAuthError(data?.error || 'Could not set admin passcode.');
-        return;
-      }
-      setAdminToken(data.adminToken);
-      setAdminStatus((prev) => ({ ...prev, isClaimed: true }));
-      setPasscodeInput('');
-      setConfirmPasscodeInput('');
-    } catch {
-      setAdminAuthError('Network error while setting admin passcode.');
-    } finally {
-      setIsVerifyingAdmin(false);
-    }
-  };
-
   const handleVerifyAdminPasscode = async (e: React.FormEvent) => {
     e.preventDefault();
     setAdminAuthError(null);
@@ -275,20 +230,26 @@ export const NotificationsWindowModal: React.FC<
     }
     setIsVerifyingAdmin(true);
     try {
-      const res = await fetch('/api/admin/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ passcode: cleanPass, email: userEmail }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data?.adminToken) {
-        setAdminAuthError(data?.error || 'Invalid admin passcode.');
+      const result = await safeFetchJson<{ adminToken?: string; error?: string }>(
+        '/api/admin/verify',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ passcode: cleanPass, email: userEmail }),
+          timeoutMs: 12000,
+          retries: 1,
+        }
+      );
+      if (!result.ok || !result.data?.adminToken) {
+        setAdminAuthError(
+          result.data?.error || result.error || 'Invalid admin passcode.'
+        );
         return;
       }
-      setAdminToken(data.adminToken);
+      setAdminToken(result.data.adminToken);
       setPasscodeInput('');
     } catch {
-      setAdminAuthError('Network error while verifying admin passcode.');
+      setAdminAuthError('Could not verify admin passcode right now. Please try again.');
     } finally {
       setIsVerifyingAdmin(false);
     }
@@ -308,7 +269,11 @@ export const NotificationsWindowModal: React.FC<
 
     setIsSendingBroadcast(true);
     try {
-      const res = await fetch('/api/notifications/broadcast', {
+      const result = await safeFetchJson<{
+        notification?: AppBroadcastNotification;
+        deliveredToConnectedUsers?: number;
+        error?: string;
+      }>('/api/notifications/broadcast', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -321,20 +286,24 @@ export const NotificationsWindowModal: React.FC<
           targetTab,
           senderName: senderName.trim() || 'Admin · Pro Placement',
         }),
+        timeoutMs: 12000,
+        retries: 1,
       });
-      const data = await res.json();
-      if (!res.ok || !data?.notification) {
-        if (res.status === 401) {
+      if (!result.ok || !result.data?.notification) {
+        if (result.status === 401) {
           setAdminToken('');
         }
         setBroadcastFeedback({
           type: 'error',
-          text: data?.error || 'Failed to send broadcast notification.',
+          text:
+            result.data?.error ||
+            result.error ||
+            'Failed to send broadcast notification.',
         });
         return;
       }
 
-      const published: AppBroadcastNotification = data.notification;
+      const published: AppBroadcastNotification = result.data.notification;
       if (onNotificationPublished) {
         onNotificationPublished(published);
       }
@@ -348,8 +317,8 @@ export const NotificationsWindowModal: React.FC<
       }).catch(() => {});
 
       const connectedCount =
-        typeof data.deliveredToConnectedUsers === 'number'
-          ? data.deliveredToConnectedUsers
+        typeof result.data.deliveredToConnectedUsers === 'number'
+          ? result.data.deliveredToConnectedUsers
           : 1;
 
       setBroadcastFeedback({
@@ -365,7 +334,7 @@ export const NotificationsWindowModal: React.FC<
     } catch {
       setBroadcastFeedback({
         type: 'error',
-        text: 'Network error while delivering broadcast.',
+        text: 'Could not deliver broadcast right now. Please try again.',
       });
     } finally {
       setIsSendingBroadcast(false);
@@ -375,11 +344,16 @@ export const NotificationsWindowModal: React.FC<
   const handleDeleteNotification = async (id: string) => {
     if (!adminToken) return;
     try {
-      const res = await fetch(`/api/notifications/${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${adminToken}` },
-      });
-      if (res.ok && onNotificationDeleted) {
+      const result = await safeFetchJson(
+        `/api/notifications/${encodeURIComponent(id)}`,
+        {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${adminToken}` },
+          timeoutMs: 10000,
+          retries: 1,
+        }
+      );
+      if (result.ok && onNotificationDeleted) {
         onNotificationDeleted(id);
       }
     } catch {
@@ -605,7 +579,7 @@ export const NotificationsWindowModal: React.FC<
                                 onClose();
                                 onNavigateToTab(item.targetTab!);
                               }}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B2545] hover:bg-[#13315C] text-white text-xs font-semibold transition cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#07162B] via-[#0B2545] to-[#1D4E89] hover:from-[#0B2545] hover:to-[#2563EB] text-white text-xs font-semibold transition cursor-pointer"
                             >
                               <span>
                                 Open {TARGET_TAB_LABELS[item.targetTab] || item.targetTab}
@@ -632,34 +606,18 @@ export const NotificationsWindowModal: React.FC<
               ) : !adminToken ? (
                 <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
                   <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-[#0B2545] text-[#D4AF37] flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#07162B] via-[#0B2545] to-[#1D4E89] text-[#D4AF37] flex items-center justify-center shrink-0">
                       <KeyRound className="w-5 h-5" />
                     </div>
                     <div>
                       <h4 className="text-sm font-bold text-slate-900">
-                        {!adminStatus.isClaimed &&
-                        !adminStatus.envPasscodeConfigured
-                          ? 'First-Time Admin Key Setup'
-                          : 'Admin Verification Required'}
+                        Admin Verification Required
                       </h4>
                       <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-                        {!adminStatus.isClaimed &&
-                        !adminStatus.envPasscodeConfigured
-                          ? 'Create a server-verified Admin Broadcast passcode (6+ characters) to authorize sending global notifications to every user.'
-                          : 'Enter your Admin Broadcast passcode to unlock sending real-time notifications to every candidate.'}
+                        Enter the Admin Passcode to unlock sending and tracking global notifications to every candidate.
                       </p>
                     </div>
                   </div>
-
-                  {!adminStatus.envPasscodeConfigured && (
-                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] leading-relaxed">
-                      <strong>Security Tip:</strong> For production deployments, you can set{' '}
-                      <code className="font-mono bg-amber-100 px-1 rounded">
-                        ADMIN_PASSCODE
-                      </code>{' '}
-                      in Settings &rarr; Secrets to lock admin access exclusively to that server secret.
-                    </div>
-                  )}
 
                   {adminAuthError && (
                     <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
@@ -668,86 +626,38 @@ export const NotificationsWindowModal: React.FC<
                     </div>
                   )}
 
-                  {!adminStatus.isClaimed &&
-                  !adminStatus.envPasscodeConfigured ? (
-                    <form
-                      onSubmit={handleClaimAdminPasscode}
-                      className="space-y-3"
+                  <form
+                    onSubmit={handleVerifyAdminPasscode}
+                    className="space-y-3"
+                  >
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Admin Passcode
+                      </label>
+                      <input
+                        type="password"
+                        value={passcodeInput}
+                        onChange={(e) => setPasscodeInput(e.target.value)}
+                        placeholder="Enter admin passcode"
+                        autoComplete="off"
+                        required
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-[#0B2545]"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={isVerifyingAdmin}
+                      className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#07162B] via-[#0B2545] to-[#1D4E89] hover:from-[#0B2545] hover:to-[#2563EB] text-white font-bold text-xs transition shadow-sm cursor-pointer disabled:opacity-60"
                     >
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Create Admin Passcode
-                        </label>
-                        <input
-                          type="password"
-                          value={passcodeInput}
-                          onChange={(e) => setPasscodeInput(e.target.value)}
-                          placeholder="Minimum 6 characters"
-                          minLength={6}
-                          maxLength={128}
-                          required
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-[#0B2545]"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Confirm Admin Passcode
-                        </label>
-                        <input
-                          type="password"
-                          value={confirmPasscodeInput}
-                          onChange={(e) =>
-                            setConfirmPasscodeInput(e.target.value)
-                          }
-                          placeholder="Re-enter passcode"
-                          minLength={6}
-                          maxLength={128}
-                          required
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-[#0B2545]"
-                        />
-                      </div>
-                      <button
-                        type="submit"
-                        disabled={isVerifyingAdmin}
-                        className="w-full py-2.5 px-4 rounded-xl bg-[#0B2545] hover:bg-[#13315C] text-white font-bold text-xs transition shadow-sm cursor-pointer disabled:opacity-60"
-                      >
-                        {isVerifyingAdmin
-                          ? 'Configuring Admin Key...'
-                          : 'Set Admin Passcode & Unlock'}
-                      </button>
-                    </form>
-                  ) : (
-                    <form
-                      onSubmit={handleVerifyAdminPasscode}
-                      className="space-y-3"
-                    >
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Admin Broadcast Passcode
-                        </label>
-                        <input
-                          type="password"
-                          value={passcodeInput}
-                          onChange={(e) => setPasscodeInput(e.target.value)}
-                          placeholder="Enter admin passcode"
-                          required
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-[#0B2545]"
-                        />
-                      </div>
-                      <button
-                        type="submit"
-                        disabled={isVerifyingAdmin}
-                        className="w-full py-2.5 px-4 rounded-xl bg-[#0B2545] hover:bg-[#13315C] text-white font-bold text-xs transition shadow-sm cursor-pointer disabled:opacity-60"
-                      >
-                        {isVerifyingAdmin
-                          ? 'Verifying...'
-                          : 'Unlock Admin Notification Window'}
-                      </button>
-                    </form>
-                  )}
+                      {isVerifyingAdmin
+                        ? 'Verifying...'
+                        : 'Unlock Admin Notification Window'}
+                    </button>
+                  </form>
                 </div>
               ) : (
-                <form
+                <div className="space-y-4">
+                  <form
                   onSubmit={handleSendBroadcast}
                   className="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4"
                 >
@@ -888,7 +798,80 @@ export const NotificationsWindowModal: React.FC<
                         : 'Send Notification to Every User'}
                     </span>
                   </button>
-                </form>
+                  </form>
+
+                  {/* Tracked History of All Previous Notifications Sent by Admin */}
+                  <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                      <div className="flex items-center gap-2">
+                        <History className="w-4 h-4 text-[#0B2545]" />
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                          Previous Notifications Sent ({notifications.length})
+                        </h4>
+                      </div>
+                      <span className="text-[11px] text-slate-500">
+                        Tracked across all users
+                      </span>
+                    </div>
+
+                    {notifications.length === 0 ? (
+                      <p className="text-xs text-slate-500 py-3 text-center">
+                        No admin notifications have been sent yet.
+                      </p>
+                    ) : (
+                      <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+                        {notifications.map((item) => (
+                          <div
+                            key={`admin_hist_${item.id}`}
+                            className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded ${
+                                    item.priority === 'urgent'
+                                      ? 'bg-rose-600 text-white'
+                                      : item.priority === 'important'
+                                      ? 'bg-amber-500 text-stone-950'
+                                      : 'bg-sky-100 text-sky-800'
+                                  }`}
+                                >
+                                  {item.priority}
+                                </span>
+                                <span className="font-bold text-xs text-slate-900">
+                                  {item.title}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-semibold">
+                                  <Eye className="w-3 h-3" />
+                                  <span>
+                                    Seen by {item.seenCount ?? 0} user
+                                    {(item.seenCount ?? 0) === 1 ? '' : 's'}
+                                  </span>
+                                </span>
+                                <span className="text-[10px] font-mono text-slate-500">
+                                  {formatNotificationTime(item.createdAt)}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteNotification(item.id)}
+                                  title="Delete notification for all users"
+                                  className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                            <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">
+                              {item.message}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
               )}
             </div>
           )}

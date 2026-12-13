@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ShieldCheck, FileText, Cookie, RefreshCw, Trash2, CheckCircle2, X } from 'lucide-react';
 import { removeSavedProfile, clearSecureVault } from '../utils/securityVault';
 import { deleteCandidateFromFirestore, auth } from '../lib/firebase';
+import { safeFetchJson } from '../utils/safeFetch';
 
 export type LegalModalType = 'PRIVACY' | 'TERMS' | 'COOKIE' | 'REFUND' | 'DELETE_ACCOUNT' | null;
 
@@ -37,10 +38,12 @@ export const LegalModals: React.FC<LegalModalsProps> = ({
     setDeleteMessage('');
 
     try {
-      await fetch('/api/auth/delete-account', {
+      await safeFetchJson('/api/auth/delete-account', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: targetEmail }),
+        timeoutMs: 12000,
+        retries: 1,
       });
 
       removeSavedProfile(targetEmail);
@@ -197,7 +200,7 @@ export const LegalModals: React.FC<LegalModalsProps> = ({
                     required
                     value={deleteEmailInput}
                     onChange={(e) => setDeleteEmailInput(e.target.value)}
-                    placeholder="you@college.edu"
+                    placeholder="***************@gmail.com"
                     className="w-full bg-white border border-gray-300 rounded-xl px-3.5 py-2 text-xs text-gray-900 focus:outline-none focus:border-red-600"
                   />
                 </div>

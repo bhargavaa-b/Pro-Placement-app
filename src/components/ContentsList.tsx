@@ -10,7 +10,7 @@ import {
   ChevronRight,
   Compass,
   Flame,
-  Trophy,
+  Target,
   CheckCircle2,
   Sparkles,
   Bell,
@@ -76,7 +76,7 @@ export const ContentsList: React.FC<ContentsListProps> = ({
 
   const solvedDSACount = currentProfile.solvedDSAIds.length;
   const solvedAptCount = currentProfile.solvedAptitudeIds.length;
-  const bestGameScore = currentProfile.highGameScore || 0;
+  const practiceAccuracy = currentProfile.avgMockAccuracy || 0;
   const tasks = currentProfile.dailyTasksCompleted || {
     dsaToday: false,
     aptitudeToday: false,
@@ -88,7 +88,6 @@ export const ContentsList: React.FC<ContentsListProps> = ({
     tasks.dsaToday,
     tasks.aptitudeToday,
     tasks.commToday,
-    tasks.streakShieldChecked,
   ].filter(Boolean).length;
 
   const hasEarnedTodayStreak = completedDailyMissions >= 1;
@@ -141,14 +140,14 @@ export const ContentsList: React.FC<ContentsListProps> = ({
       stepNumber: '04',
       tabKey: 'arcade',
       title: 'Byte Runner',
-      badge: 'LinkedIn Style',
+      badge: '',
       category: 'CODING',
       icon: Gamepad2,
       badgeBg: 'bg-gradient-to-br from-blue-600 via-indigo-600 to-slate-800 text-white shadow-blue-500/25',
       accentBorder: 'hover:border-blue-300',
       topGlow: 'from-blue-500 to-indigo-600',
-      highlight: 'Sequential path puzzle — connect 1 to N, fill every tile & earn Gold Shield',
-      progressText: bestGameScore > 0 ? `Best: ${bestGameScore} pts` : 'Play Byte Runner',
+      highlight: 'Sequential path puzzle — connect 1 to N and fill every tile',
+      progressText: 'Play Byte Runner',
     },
     {
       id: 'curriculum-roadmap',
@@ -189,7 +188,7 @@ export const ContentsList: React.FC<ContentsListProps> = ({
       badgeBg: 'bg-gradient-to-br from-teal-500 to-cyan-600 text-white shadow-teal-500/25',
       accentBorder: 'hover:border-teal-300',
       topGlow: 'from-teal-400 to-cyan-500',
-      highlight: 'Universal single-page standard format with instant PDF, Text & Word export',
+      highlight: 'Universal single-page standard format with instant PDF export',
       progressText: 'Single Page Format',
     },
     {
@@ -283,29 +282,29 @@ export const ContentsList: React.FC<ContentsListProps> = ({
               </span>
             </button>
 
-            {/* Arcade */}
+            {/* Accuracy */}
             <button
               type="button"
-              onClick={() => onSelectTab('arcade')}
+              onClick={() => onSelectTab('aptitude')}
               className="relative overflow-hidden bg-gradient-to-b from-[#F0F7FF] via-[#DBEAFE] to-[#BFDBFE] border border-[#93C5FD] hover:border-[#60A5FA] px-3 py-2 rounded-xl text-left transition cursor-pointer shadow-[0_2px_8px_rgba(37,99,235,0.1),inset_0_1px_1px_rgba(255,255,255,0.9)] hover:shadow-[0_4px_14px_rgba(37,99,235,0.18),inset_0_1px_2px_rgba(255,255,255,0.95)] before:absolute before:inset-x-0 before:top-0 before:h-[45%] before:bg-gradient-to-b before:from-white/70 before:to-transparent before:pointer-events-none group"
             >
               <div className="flex items-center gap-1 text-[10px] text-black uppercase font-bold tracking-wider relative z-10">
-                <Trophy className="w-3 h-3 text-blue-600 shrink-0" />
-                <span className="truncate">Arcade</span>
+                <Target className="w-3 h-3 text-blue-600 shrink-0" />
+                <span className="truncate">Accuracy</span>
               </div>
               <span className="text-sm sm:text-base font-extrabold text-black font-mono tabular-nums block mt-0.5 group-hover:text-black transition relative z-10">
-                {bestGameScore} pts
+                {practiceAccuracy}%
               </span>
             </button>
           </div>
         </div>
 
-        {/* 2. Daily Goal Tracker Strip — Classy Neutral Card */}
+        {/* 2. Daily Goal Tracker Strip — Accuracy-Based Streak */}
         <div className="relative z-10 bg-slate-50/80 border border-slate-200/80 rounded-xl p-3 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-1.5 font-bold text-slate-900">
               <Flame className="w-3.5 h-3.5 text-[#EA580C] fill-[#F97316] shrink-0" />
-              <span>Daily Tasks ({completedDailyMissions}/4 Completed)</span>
+              <span>Daily Accuracy Tasks ({completedDailyMissions}/3 Completed)</span>
             </div>
             <span
               className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
@@ -315,12 +314,12 @@ export const ContentsList: React.FC<ContentsListProps> = ({
               }`}
             >
               {hasEarnedTodayStreak
-                ? 'Streak counted for today ✓'
-                : 'Complete at least 1 task daily to maintain your streak'}
+                ? 'Accuracy streak counted for today ✓'
+                : 'Achieve 60%+ accuracy in Aptitude/Voice or solve 1 DSA problem'}
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-0.5">
             {[
               {
                 label: '1. DSA Problem',
@@ -328,19 +327,14 @@ export const ContentsList: React.FC<ContentsListProps> = ({
                 tab: 'dsa',
               },
               {
-                label: '2. Aptitude Drill',
+                label: '2. Aptitude (60%+ Acc)',
                 done: tasks.aptitudeToday,
                 tab: 'aptitude',
               },
               {
-                label: '3. Voice Coach',
+                label: '3. Voice Coach (60%+ Acc)',
                 done: tasks.commToday,
                 tab: 'voice',
-              },
-              {
-                label: '4. Byte Runner',
-                done: tasks.streakShieldChecked,
-                tab: 'arcade',
               },
             ].map((taskItem, idx) => (
               <button
@@ -424,9 +418,11 @@ export const ContentsList: React.FC<ContentsListProps> = ({
                         {module.title}
                       </h3>
                     </div>
-                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mt-0.5">
-                      {module.badge}
-                    </span>
+                    {module.badge && (
+                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mt-0.5">
+                        {module.badge}
+                      </span>
+                    )}
                   </div>
                 </div>
 

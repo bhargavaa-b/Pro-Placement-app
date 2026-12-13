@@ -8,7 +8,6 @@ import {
   Briefcase,
   GraduationCap,
   Code2,
-  FileSpreadsheet,
   CheckCircle2,
   Plus,
   Trash2,
@@ -420,300 +419,6 @@ export function validateResumeData(data: ResumeStructuredData): {
   };
 }
 
-/**
- * Builds clean, un-congested, highly readable plain text for TXT export
- */
-function convertDataToSpaciousPlainText(data: ResumeStructuredData): string {
-  const border = '================================================================================';
-  const subBorder = '--------------------------------------------------------------------------------';
-
-  const eduBlocks = data.education
-    .map(
-      (e) =>
-        `${e.degree.trim()} | ${e.institution.trim()} (${e.location.trim()})\n` +
-        `Duration: ${e.duration.trim()} | Score / CGPA: ${e.score.trim()}\n` +
-        `Relevant Coursework: ${e.coursework.trim()}\n` +
-        `Honors & Distinctions: ${e.honors.trim()}`
-    )
-    .join('\n\n');
-
-  const expBlocks = data.experience
-    .map((x) => {
-      const bullets = x.bullets
-        .filter((b) => b.trim().length > 0)
-        .map((b) => `  • ${b.trim()}`)
-        .join('\n');
-      return `${x.role.trim()} — ${x.organization.trim()} (${x.location.trim()}) | ${x.duration.trim()}\n${bullets}`;
-    })
-    .join('\n\n');
-
-  const projBlocks = data.projects
-    .map((p) => {
-      const bullets = p.bullets
-        .filter((b) => b.trim().length > 0)
-        .map((b) => `  • ${b.trim()}`)
-        .join('\n');
-      return `${p.title.trim()} | Tech Stack: ${p.techStack.trim()} | ${p.duration.trim()}\nLink: ${p.link.trim()}\n${bullets}`;
-    })
-    .join('\n\n');
-
-  const achBlocks = data.algorithmicBenchmarks
-    .filter((b) => b.trim().length > 0)
-    .map((b) => `  • ${b.trim()}`)
-    .join('\n');
-
-  const certBlocks = data.certificationsAndPublications
-    .filter((c) => c.trim().length > 0)
-    .map((c) => `  • ${c.trim()}`)
-    .join('\n');
-
-  const leadBlocks = data.leadershipAndImpact
-    .filter((l) => l.trim().length > 0)
-    .map((l) => `  • ${l.trim()}`)
-    .join('\n');
-
-  return `${data.fullName.trim().toUpperCase()}
-${data.professionalTitle.trim()}
-${data.location.trim()} | ${data.phone.trim()} | ${data.email.trim()}
-LinkedIn: ${data.linkedin.trim()} | GitHub: ${data.github.trim()} | Coding: ${data.codingProfile.trim()}
-
-${border}
-PROFESSIONAL SUMMARY
-${border}
-${data.executiveSummary.trim()}
-
-${border}
-EDUCATION & ACADEMIC CREDENTIALS
-${border}
-${eduBlocks}
-
-${border}
-TECHNICAL SKILLS MATRIX
-${border}
-• Programming Languages: ${data.skills.languages.trim()}
-• Core CS & Architecture: ${data.skills.coreSystems.trim()}
-• Frameworks, Cloud & DevOps: ${data.skills.cloudDevOps.trim()}
-• Databases & Developer Tools: ${data.skills.databasesTools.trim()}
-
-${border}
-WORK EXPERIENCE & INTERNSHIPS
-${border}
-${expBlocks}
-
-${border}
-KEY ENGINEERING PROJECTS
-${border}
-${projBlocks}
-
-${border}
-ALGORITHMIC & ACADEMIC ACHIEVEMENTS
-${border}
-${achBlocks}
-
-${border}
-CERTIFICATIONS & PUBLICATIONS
-${border}
-${certBlocks}
-
-${border}
-LEADERSHIP & EXTRA-CURRICULAR IMPACT
-${border}
-${leadBlocks}
-`;
-}
-
-/**
- * Builds clean, spacious, universally standard Word (.doc) document
- */
-function buildSpaciousWordHtmlDocument(data: ResumeStructuredData): string {
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <title>${data.fullName} - Resume</title>
-  <style>
-    @page { size: A4; margin: 20mm 20mm 20mm 20mm; }
-    body {
-      font-family: 'Calibri', 'Segoe UI', 'Arial', sans-serif;
-      font-size: 10.5pt;
-      color: #111827;
-      line-height: 1.55;
-      margin: 0;
-      padding: 32px 40px;
-      max-width: 820px;
-      margin-left: auto;
-      margin-right: auto;
-      background: #ffffff;
-    }
-    h1 {
-      font-size: 22pt;
-      font-weight: 800;
-      color: #0B2545;
-      margin: 0 0 4pt 0;
-      text-transform: uppercase;
-      letter-spacing: 0.5pt;
-    }
-    .subtitle {
-      font-size: 11.5pt;
-      font-weight: 700;
-      color: #13315C;
-      margin-bottom: 6pt;
-    }
-    .contact-bar {
-      font-size: 9.5pt;
-      color: #374151;
-      border-bottom: 2pt solid #0B2545;
-      padding-bottom: 8pt;
-      margin-bottom: 16pt;
-      line-height: 1.6;
-    }
-    h2 {
-      font-size: 11pt;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.8pt;
-      color: #0B2545;
-      border-bottom: 1pt solid #CBD5E1;
-      padding-bottom: 3pt;
-      margin-top: 16pt;
-      margin-bottom: 8pt;
-    }
-    .item-header {
-      display: flex;
-      justify-content: space-between;
-      font-weight: 700;
-      font-size: 10.5pt;
-      color: #0F172A;
-      margin-bottom: 2pt;
-    }
-    .item-sub {
-      display: flex;
-      justify-content: space-between;
-      font-size: 9.5pt;
-      color: #475569;
-      margin-bottom: 4pt;
-    }
-    ul {
-      margin: 4pt 0 10pt 20pt;
-      padding: 0;
-    }
-    li {
-      margin-bottom: 3pt;
-      line-height: 1.55;
-    }
-    p {
-      margin: 4pt 0 8pt 0;
-      line-height: 1.55;
-    }
-  </style>
-</head>
-<body>
-  <h1>${data.fullName}</h1>
-  <div class="subtitle">${data.professionalTitle}</div>
-  <div class="contact-bar">
-    ${data.location} &bull; ${data.phone} &bull; ${data.email}<br/>
-    LinkedIn: ${data.linkedin} &bull; GitHub: ${data.github} &bull; Coding: ${data.codingProfile}
-  </div>
-
-  <h2>Professional Summary</h2>
-  <p>${data.executiveSummary}</p>
-
-  <h2>Education &amp; Academic Credentials</h2>
-  ${data.education
-    .map(
-      (e) => `
-    <div class="item-header">
-      <span>${e.degree} — ${e.institution}</span>
-      <span>${e.duration}</span>
-    </div>
-    <div class="item-sub">
-      <span>${e.location}</span>
-      <span>${e.score}</span>
-    </div>
-    <p><strong>Relevant Coursework:</strong> ${e.coursework}</p>
-    <p><strong>Academic Honors:</strong> ${e.honors}</p>
-  `
-    )
-    .join('')}
-
-  <h2>Technical Skills Matrix</h2>
-  <ul>
-    <li><strong>Programming Languages:</strong> ${data.skills.languages}</li>
-    <li><strong>Core CS &amp; System Architecture:</strong> ${data.skills.coreSystems}</li>
-    <li><strong>Frameworks, Cloud &amp; DevOps:</strong> ${data.skills.cloudDevOps}</li>
-    <li><strong>Databases &amp; Developer Tools:</strong> ${data.skills.databasesTools}</li>
-  </ul>
-
-  <h2>Work Experience &amp; Internships</h2>
-  ${data.experience
-    .map(
-      (x) => `
-    <div class="item-header">
-      <span>${x.role} — ${x.organization}</span>
-      <span>${x.duration}</span>
-    </div>
-    <div class="item-sub">
-      <span>${x.location}</span>
-    </div>
-    <ul>
-      ${x.bullets
-        .filter((b) => b.trim().length > 0)
-        .map((b) => `<li>${b}</li>`)
-        .join('')}
-    </ul>
-  `
-    )
-    .join('')}
-
-  <h2>Key Engineering Projects</h2>
-  ${data.projects
-    .map(
-      (p) => `
-    <div class="item-header">
-      <span>${p.title}</span>
-      <span>${p.duration}</span>
-    </div>
-    <div class="item-sub">
-      <span>Tech Stack: ${p.techStack}</span>
-      <span>${p.link}</span>
-    </div>
-    <ul>
-      ${p.bullets
-        .filter((b) => b.trim().length > 0)
-        .map((b) => `<li>${b}</li>`)
-        .join('')}
-    </ul>
-  `
-    )
-    .join('')}
-
-  <h2>Algorithmic &amp; Academic Achievements</h2>
-  <ul>
-    ${data.algorithmicBenchmarks
-      .filter((b) => b.trim().length > 0)
-      .map((b) => `<li>${b}</li>`)
-      .join('')}
-  </ul>
-
-  <h2>Certifications &amp; Publications</h2>
-  <ul>
-    ${data.certificationsAndPublications
-      .filter((c) => c.trim().length > 0)
-      .map((c) => `<li>${c}</li>`)
-      .join('')}
-  </ul>
-
-  <h2>Leadership &amp; Extra-Curricular Impact</h2>
-  <ul>
-    ${data.leadershipAndImpact
-      .filter((l) => l.trim().length > 0)
-      .map((l) => `<li>${l}</li>`)
-      .join('')}
-  </ul>
-</body>
-</html>`;
-}
-
 export const AtsResumeBuilder: React.FC<AtsResumeBuilderProps> = () => {
   const [resumeData, setResumeData] = useState<ResumeStructuredData>(() =>
     createEmptyStandardTemplate()
@@ -730,18 +435,6 @@ export const AtsResumeBuilder: React.FC<AtsResumeBuilderProps> = () => {
   const getSafeFilenameBase = () => {
     const cleaned = resumeData.fullName.trim().replace(/[^a-zA-Z0-9]+/g, '_');
     return cleaned.length > 0 ? `${cleaned}_Resume` : 'Standard_Resume';
-  };
-
-  const triggerBlobDownload = (content: string, mimeType: string, extension: string) => {
-    const blob = new Blob([content], { type: mimeType });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${getSafeFilenameBase()}.${extension}`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
   };
 
   /**
@@ -802,27 +495,6 @@ export const AtsResumeBuilder: React.FC<AtsResumeBuilderProps> = () => {
     }
     setIsGeneratingPdf(false);
     window.print();
-  };
-
-  // Download Text with validation gate
-  const handleDownloadTxt = () => {
-    if (!ensureValidBeforeProceed()) return;
-    triggerBlobDownload(
-      convertDataToSpaciousPlainText(resumeData),
-      'text/plain;charset=utf-8',
-      'txt'
-    );
-  };
-
-  // Download Word doc with validation gate
-  const handleDownloadWordDoc = () => {
-    if (!ensureValidBeforeProceed()) return;
-    const html = buildSpaciousWordHtmlDocument(resumeData);
-    triggerBlobDownload(
-      '\ufeff' + html,
-      'application/msword;charset=utf-8',
-      'doc'
-    );
   };
 
   // Process & Validate button action
@@ -983,7 +655,7 @@ export const AtsResumeBuilder: React.FC<AtsResumeBuilderProps> = () => {
               className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer ${
                 validation.isValid
                   ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                  : 'bg-[#0B2545] hover:bg-[#13315C] text-white'
+                  : 'bg-gradient-to-r from-[#07162B] via-[#0B2545] to-[#1D4E89] hover:from-[#0B2545] hover:to-[#2563EB] text-white'
               }`}
             >
               <CheckCircle2 className="w-4 h-4 text-emerald-300" />
@@ -998,28 +670,10 @@ export const AtsResumeBuilder: React.FC<AtsResumeBuilderProps> = () => {
               type="button"
               onClick={handleDownloadPdf}
               disabled={isGeneratingPdf}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B2545] hover:bg-[#13315C] text-white text-xs font-bold transition shadow-xs whitespace-nowrap cursor-pointer disabled:opacity-60"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#07162B] via-[#0B2545] to-[#1D4E89] hover:from-[#0B2545] hover:to-[#2563EB] text-white text-xs font-bold transition shadow-xs whitespace-nowrap cursor-pointer disabled:opacity-60"
             >
               <Download className="w-3.5 h-3.5 text-[#FDE047]" />
               <span>{isGeneratingPdf ? 'Generating Spacious PDF...' : 'Download PDF (.pdf)'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleDownloadWordDoc}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-xs font-semibold text-slate-800 transition whitespace-nowrap cursor-pointer"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-blue-700" />
-              <span>Word (.doc)</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleDownloadTxt}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-xs font-semibold text-slate-800 transition whitespace-nowrap cursor-pointer"
-            >
-              <FileText className="w-3.5 h-3.5 text-slate-700" />
-              <span>Text (.txt)</span>
             </button>
           </div>
         </div>
